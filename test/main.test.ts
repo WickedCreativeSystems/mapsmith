@@ -125,7 +125,31 @@ describe('saving for a virtual tabletop', () => {
 
 	it('has the button under a town too', () => {
 		const { el } = setup(NOTE);
-		expect(Array.from(el.querySelectorAll('.mapsmith-tools button')).map((b) => b.textContent)).toEqual(['Save as picture', 'Save for virtual tabletop']);
+		expect(Array.from(el.querySelectorAll('.mapsmith-tools button')).map((b) => b.textContent)).toEqual(['Save as picture', 'Save for virtual tabletop', 'Save for Atlas VTT']);
+	});
+
+	it('writes an Atlas VTT collection with Pro: a pin and a note for every numbered room', async () => {
+		const { app, el, plugin, flush } = setup(DUNGEON);
+		plugin.drawPng = async (data) => {
+			data.resolution.pixels_per_grid = 70;
+			return 'iVBORw0KGgo=';
+		};
+		const atlas = () => Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Save for Atlas VTT')!;
+		atlas().click();
+		for (let i = 0; i < 5; i++) await flush();
+		expect([...app.vault.binaries.keys()]).toEqual([]);
+		expect(Modal.last!.contentEl.textContent).toContain('Pro key');
+		plugin.settings.vtt = true;
+		atlas().click();
+		for (let i = 0; i < 20 && !app.vault.binaries.size; i++) await new Promise((r) => setTimeout(r, 20));
+		const [path] = [...app.vault.binaries.keys()];
+		expect(path).toMatch(/^Towns\/.+ v1\.atlas-collection\.zip$/);
+		const text = new TextDecoder('latin1').decode(app.vault.binaries.get(path!)!);
+		const pins = text.match(/"kind": "pin"/g)?.length ?? 0;
+		expect(pins).toBeGreaterThanOrEqual(3);
+		expect(text.match(/"role": "linked-note"/g)).toHaveLength(pins);
+		expect(text).toContain('"label": "1"');
+		expect(Notice.last).toContain('Import collection');
 	});
 
 	it('saves a picture without a key, named with its squares, and says what Pro adds', async () => {

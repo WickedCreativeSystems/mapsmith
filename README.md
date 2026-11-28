@@ -174,7 +174,11 @@ Every map has a **Save as picture** button under it. It writes the players' map 
 
 ## Pro
 
-Everything above is free. [Mapsmith Pro](https://bulkhead.bananafest-destiny.com/go/pro/readme) is a one-time payment of $6 on itch. It adds a **Save for virtual tabletop** button under every town, region, dungeon, ship and building plan. It writes a Universal VTT file (`.dd2vtt`) beside your note: the map as your players should see it, with no numbers and secret doors drawn as plain wall, plus the walls, doors, windows and lights already placed. Without a key the button is still there: it shows the map you're looking at with what the file would carry drawn over it, so you can see what you'd get before you buy.
+Everything above is free. [Mapsmith Pro](https://bulkhead.bananafest-destiny.com/go/pro/readme) is a one-time payment of $6 on itch. It adds a **Save for virtual tabletop** button under every town, region, dungeon, ship and building plan. It writes a Universal VTT file (`.dd2vtt`) beside your note: the map as your players should see it, with no numbers and secret doors drawn as plain wall, plus the walls, doors, windows and lights already placed.
+
+Pro also adds **Save for Atlas VTT**. It writes a collection (`.atlas-collection.zip`) that [Atlas VTT](https://atlas-vtt.dev) opens with **Asset manager**, the **…** menu beside the collection's name, **Import collection**. The map comes in as a scene with its walls, doors and lights, and a numbered pin on every room or place; click a pin and its note opens, the same note **Open its note** writes. Mapsmith is not made, endorsed or supported by Atlas VTT or Atlas Online. Problems with it go to [Mapsmith's issues](https://github.com/WickedCreativeSystems/mapsmith/issues).
+
+Without a key the buttons are still there: it shows the map you're looking at with what the file would carry drawn over it, so you can see what you'd get before you buy.
 
 ![A crypt saved with Pro: the players' map with its walls drawn in red and its doors in blue, as a virtual tabletop reads them](docs/pro.jpg)
 
@@ -184,7 +188,7 @@ After you buy, copy your download page's address. Paste it into Mapsmith's setti
 
 ## Privacy
 
-Mapsmith has no accounts and collects nothing. Maps are drawn on your device from the seed. It goes online only when you press **Check** or **Mail my key** in its settings. Check sends the Pro key you pasted to this plugin's server (bulkhead.bananafest-destiny.com), which asks itch whether the key is real; the server keeps a hash of a good key, never the key. Mail my key sends the email you typed to the same server, which asks itch for that address's key and mails it there; it keeps only a hash of the address, so it mails no more than once an hour. Nothing else ever leaves your vault. Opening a room's note writes a new note, and saving for a virtual tabletop writes a `.dd2vtt` file beside the map's note.
+Mapsmith has no accounts and collects nothing. Maps are drawn on your device from the seed. It goes online only when you press **Check** or **Mail my key** in its settings. Check sends the Pro key you pasted to this plugin's server (bulkhead.bananafest-destiny.com), which asks itch whether the key is real; the server keeps a hash of a good key, never the key. Mail my key sends the email you typed to the same server, which asks itch for that address's key and mails it there; it keeps only a hash of the address, so it mails no more than once an hour. Nothing else ever leaves your vault. Opening a room's note writes a new note, saving for a virtual tabletop writes a `.dd2vtt` file beside the map's note, and saving for Atlas VTT writes a `.atlas-collection.zip` there.
 
 ## Licence
 

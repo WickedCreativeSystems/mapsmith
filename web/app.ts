@@ -134,8 +134,9 @@ void (async () => {
 	};
 	const createBinary = app.vault.createBinary;
 	app.vault.createBinary = async (path, data) => {
-		download(path, data, 'image/png');
-		count('picture');
+		const zip = path.endsWith('.zip');
+		download(path, data, zip ? 'application/zip' : 'image/png');
+		count(zip ? 'atlas' : 'picture');
 		return createBinary(path, data);
 	};
 	for (const b of document.querySelectorAll<HTMLButtonElement>('[data-map]')) {

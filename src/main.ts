@@ -7,7 +7,8 @@ import { REGION_WATERS, generateRegion, renderRegion, type RegionOptions } from 
 import { ProPreview } from './preview';
 import { hashSeed } from './rng';
 import { generate, type GenResult } from './ship/generate';
-import { keyEntries, type Deck, type RoomInfo } from './ship/model';
+import { badgeSpots, bounds, keyEntries, type Deck, type RoomInfo } from './ship/model';
+import { atlasCollection, collectionFile, type AtlasPlace } from './atlas';
 import { boarding, explore, onEntering, type Explored } from './explore';
 import { DUNGEON_DARK, DUNGEON_LIGHT, SHIP_DARK, SHIP_LIGHT, renderDeck, type ShipPalette } from './ship/svg';
 import { buildingPaint, darkFloor, dungeonPaint, shipPainted, townPaint } from './paint';
@@ -117,7 +118,7 @@ export default class MapsmithPlugin extends Plugin {
 		if (got.sold === false) return 'Mapsmith Pro isn\'t sold yet.';
 		this.settings.vtt = !!got.ok;
 		await this.saveData(this.settings);
-		if (got.ok) return 'Good key. Save for virtual tabletop is on in this vault.';
+		if (got.ok) return 'Good key. Save for virtual tabletop and Save for Atlas VTT are on in this vault.';
 		return `itch doesn't know that key for Mapsmith Pro. Paste the address of your download page, or the key at the end of it.${got.buy ? ` Keys are at ${got.buy}` : ''}`;
 	}
 
@@ -128,7 +129,7 @@ export default class MapsmithPlugin extends Plugin {
 	}
 
 	/** The two save buttons under a map: a picture, free, and a Universal VTT file with Pro. `make` draws the players' map when one is pressed. */
-	saveButtons(root: HTMLElement, sourcePath: string, make: () => { data: UVTT; svg: SvgNode; name: string; more?: string }) {
+	saveButtons(root: HTMLElement, sourcePath: string, make: () => { data: UVTT; svg: SvgNode; name: string; more?: string; places?: AtlasPlace[] }) {
 		const tools = root.createDiv({ cls: 'mapsmith-tools' });
 		const on = (text: string, what: string, go: (m: ReturnType<typeof make>) => Promise<void>) => {
 			const b = tools.createEl('button', { text });
@@ -142,6 +143,7 @@ export default class MapsmithPlugin extends Plugin {
 		};
 		on('Save as picture', 'picture', (m) => this.savePng(m.data, m.svg, m.name, sourcePath));
 		on('Save for virtual tabletop', 'VTT file', (m) => this.saveVtt(m.data, m.svg, m.name, sourcePath, m.more));
+		on('Save for Atlas VTT', 'Atlas VTT collection', (m) => this.saveAtlas(m.data, m.svg, m.name, sourcePath, m.places ?? []));
 	}
 
 	/** Draws `svg` at the size of the map's squares; the svg's viewBox must cover the whole of them. Gives the PNG as base64. */
@@ -151,6 +153,23 @@ export default class MapsmithPlugin extends Plugin {
 		svg.a.width = w * px;
 		svg.a.height = h * px;
 		return svgToPng(toString(svg), w * px, h * px);
+	}
+
+	/** Writes an Atlas VTT collection next to the note: the players' map as a scene with its walls, doors and lights, and a
+	 *  numbered pin on each place that opens the place's note, packed in the zip. Atlas's Import collection reads it. Pro. */
+	async saveAtlas(data: UVTT, svg: SvgNode, name: string, sourcePath: string, places: AtlasPlace[]) {
+		// without a key it shows the same preview as Save for virtual tabletop (the web page swaps that one for its own)
+		if (!this.settings.vtt) return this.saveVtt(data, svg, name, sourcePath);
+		const png = new Uint8Array(base64ToArrayBuffer(await this.drawPng(data, svg)));
+		const sha256 = async (b: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b as BufferSource))].map((x) => x.toString(16).padStart(2, '0')).join('');
+		const zip = await atlasCollection({ name, uvtt: data, png, places, now: Date.now(), uid: crypto.randomUUID() }, sha256);
+		const path = this.beside(sourcePath, collectionFile(name).replace(/\.zip$/, ''), 'zip');
+		const bin = zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.byteLength) as ArrayBuffer;
+		const old = this.app.vault.getAbstractFileByPath(path);
+		if (old instanceof TFile) await this.app.vault.modifyBinary(old, bin);
+		else await this.app.vault.createBinary(path, bin);
+		const pins = places.length ? ` ${places.length} numbered pins open each place's note.` : '';
+		new Notice(`Saved ${path}. In Atlas VTT: Asset manager, the menu beside the collection name, Import collection.${pins}`, 12000);
 	}
 
 	/** A file beside the note, named after the map. */
@@ -308,7 +327,9 @@ class TownMap extends MarkdownRenderChild {
 			const data = townUvttData(t, 0), m = townMetres(t);
 			const pic = renderTown(t, { palette: LIGHT, labels: false, paint: plain ? undefined : townPaint(false) });
 			pic.a.viewBox = `0 0 ${(data.resolution.map_size.x * m) / t.mpu} ${(data.resolution.map_size.y * m) / t.mpu}`;
-			return { data, svg: pic, name: t.name, more: ` One square is ${m} metres.` };
+			const k = t.mpu / m;
+			const places = t.places.map((p) => ({ n: p.n, x: p.at.x * k, y: p.at.y * k, path: `${t.name}/${noteName(p)}.md`, text: placeNote(t, p, this.ctx.sourcePath) }));
+			return { data, svg: pic, name: t.name, more: ` One square is ${m} metres.`, places };
 		});
 		this.pickable(svg, items, (i) => {
 			const p = i < 0 || (solo && !solo.seen.has(i + 1)) ? undefined : t.places[i];
@@ -360,6 +381,7 @@ class TownMap extends MarkdownRenderChild {
 			svg: renderRegion(R, { palette: LIGHT, labels: false, paint: plain ? undefined : townPaint(false) }),
 			name: R.name,
 			more: ' One square is a kilometre.',
+			places: R.sites.map((s) => ({ n: s.n, x: (s.at.x * R.km) / R.w, y: (s.at.y * R.km) / R.w, path: `${R.name}/${noteName(s)}.md`, text: regionNote(R, s, this.ctx.sourcePath) })),
 		}));
 		this.pickable(svg, items, (i) => {
 			card.empty();
@@ -564,6 +586,7 @@ class TownMap extends MarkdownRenderChild {
 			data: uvttData(deck, 0),
 			svg: renderDeck(deck, { palette, id: 'vtt', players: true }),
 			name: deckName ? `${ship} ${deckName}` : ship,
+			places: planPlaces(deck, rooms, ship, deckName, what, this.ctx.sourcePath),
 		}));
 		this.pickable(svg, items, (i) => {
 			const r = i < 0 ? undefined : rooms[i];
@@ -629,7 +652,7 @@ class MapsmithSettingTab extends PluginSettingTab {
 		return [
 			{
 				name: 'Pro key',
-				desc: 'The address of your itch download page for Mapsmith Pro, or the key at the end of it. It turns on Save for virtual tabletop under every map: towns, regions, ships, dungeons and the inside of buildings. Mapsmith Pro is $6, once, at bananafestdestiny.itch.io/mapsmith-pro. Check asks this plugin\'s server once, and saving stays on after that, offline too. The key is kept in this vault\'s plugin folder.',
+				desc: 'The address of your itch download page for Mapsmith Pro, or the key at the end of it. It turns on Save for virtual tabletop and Save for Atlas VTT under every map: towns, regions, ships, dungeons and the inside of buildings. Mapsmith Pro is $6, once, at bananafestdestiny.itch.io/mapsmith-pro. Check asks this plugin\'s server once, and saving stays on after that, offline too. The key is kept in this vault\'s plugin folder.',
 				render: (setting) => {
 					if (!p.settings.vtt) setting.descEl.createDiv().createEl('a', { text: 'Get Mapsmith Pro, $6 once', href: `${SERVER}/go/pro/settings` });
 					const said = setting.descEl.createDiv({ cls: 'mapsmith-said' });
@@ -656,4 +679,17 @@ class MapsmithSettingTab extends PluginSettingTab {
 			},
 		];
 	}
+}
+
+/** A plan's numbered rooms for Atlas: each pin where the map draws the room's number, in squares of the saved map (it has
+ *  one square of margin, as uvttData frames it), opening the note Open its note would write. */
+function planPlaces(deck: Deck, rooms: (RoomInfo & { id: number })[], ship: string, deckName: string | undefined, what: 'ship' | 'dungeon' | 'building', sourcePath: string): AtlasPlace[] {
+	const b = bounds(deck), spots = badgeSpots(deck);
+	if (!b) return [];
+	const folder = deckName ? `${ship}/${deckName}` : ship;
+	return rooms.flatMap((r) => {
+		const at = spots.get(r.id);
+		if (!at) return [];
+		return [{ n: r.num, x: at.x - (b.x0 - 1), y: at.y - 0.45 - (b.y0 - 1), path: `${folder}/${noteName({ name: `${r.num} ${r.name}`, n: r.num })}.md`, text: roomNote(ship, deckName, r, sourcePath, what) }];
+	});
 }

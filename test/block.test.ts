@@ -72,10 +72,20 @@ describe('roomNote', () => {
 		expect(text).toContain('**Salvage:** a spare coolant loop.');
 		expect(roomNote('MSV Mistral', undefined, r, 'M.md')).not.toContain('deck');
 	});
+	it("reads a dungeon's theme, and forge there is the theme, not a smithy", () => {
+		expect(parseBlock('map: dungeon\ntheme: Forge').dungeon.theme).toBe('forge');
+		expect(parseBlock('map: dungeon\ntheme: ice ').problems).toEqual([]);
+		expect(parseBlock('map: dungeon\ntheme:').dungeon.theme).toBe('stone');
+		const bad = parseBlock('map: dungeon\ntheme: lava');
+		expect(bad.dungeon.theme).toBe('stone');
+		expect(bad.problems.join(' ')).toContain('theme can be stone, sewer, ice, forge, temple, fungal or sunken');
+		expect(setKey('map: dungeon\nseed: a', 'theme', 'sunken')).toContain('theme: sunken');
+	});
+
 	it('reads a dungeon block', () => {
 		const p = parseBlock('map: dungeon\nseed: Wren 7\nsize: Deep\nkind: castle');
 		expect(p.map).toBe('dungeon');
-		expect(p.dungeon).toEqual({ seed: 'Wren 7', size: 'deep', kind: 'keep', explore: null, found: [] });
+		expect(p.dungeon).toEqual({ seed: 'Wren 7', size: 'deep', kind: 'keep', theme: 'stone', explore: null, found: [] });
 		expect(p.problems).toEqual([]);
 		const bad = parseBlock('map: dungeon\nsize: city\nkind: swamp');
 		expect(bad.problems.join(' ')).toContain("a dungeon's size can be lair, dungeon, deep");

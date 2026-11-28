@@ -31,6 +31,8 @@ export function installDomHelpers() {
 	P.show = function (this: HTMLElement) { this.style.display = ''; };
 	E.toggleClass = function (this: Element, c: string, on: boolean) { this.classList.toggle(c, on); };
 	P.setAttr = function (this: HTMLElement, k: string, v: string) { this.setAttribute(k, v); };
+	// jsdom has no layout, so no scrollIntoView; a browser keeps its own
+	if (!E.scrollIntoView) E.scrollIntoView = function () {};
 	P.setCssProps = function (this: HTMLElement, props: Record<string, string>) { for (const [k, v] of Object.entries(props)) this.style.setProperty(k, v); };
 	(Element.prototype as unknown as Record<string, unknown>).createSvg = function (
 		this: Element,

@@ -1,6 +1,6 @@
 import { App, Editor, MarkdownPostProcessorContext, MarkdownRenderChild, Notice, Platform, Plugin, PluginSettingTab, SettingDefinitionItem, TFile, base64ToArrayBuffer, normalizePath, requestUrl } from 'obsidian';
 import { BUILDING_KINDS, CELLAR, buildingFor, generateBuilding } from './building';
-import { DUNGEON_KINDS, DUNGEON_SIZES, generateDungeon } from './dungeon';
+import { DUNGEON_KINDS, DUNGEON_SIZES, DUNGEON_THEMES, generateDungeon } from './dungeon';
 import { SHIP_SIZES, editBlock, newSeed, noteName, parseBlock, placeNote, regionNote, roomNote, setKey, type BuildingOptions, type DungeonOptions, type Key, type ShipOptions } from './block';
 import { DARK, LIGHT, renderTown, toDom, toString, type Node as SvgNode } from './render';
 import { REGION_WATERS, generateRegion, renderRegion, type RegionOptions } from './region';
@@ -10,7 +10,7 @@ import { generate, type GenResult } from './ship/generate';
 import { keyEntries, type Deck, type RoomInfo } from './ship/model';
 import { boarding, explore, onEntering, type Explored } from './explore';
 import { DUNGEON_DARK, DUNGEON_LIGHT, SHIP_DARK, SHIP_LIGHT, renderDeck, type ShipPalette } from './ship/svg';
-import { buildingPaint, dungeonPaint, shipPainted, townPaint } from './paint';
+import { buildingPaint, darkFloor, dungeonPaint, shipPainted, townPaint } from './paint';
 import { SIZES, TERRAINS, WATERS, generateTown, type Place, type Town } from './town';
 import { onTheWay, walk } from './townplay';
 import { gridPixels, regionUvttData, svgToPng, townMetres, townUvttData, uvttData, type UVTT } from './vtt';
@@ -24,7 +24,7 @@ const REGION_WATER_TEXT: Record<string, string> = { river: 'River', coast: 'Coas
 const SIDE_TEXT: Record<string, string> = { north: 'Sea to the north', south: 'Sea to the south', east: 'Sea to the east', west: 'Sea to the west' };
 const TERRAIN_TEXT: Record<string, string> = { flat: 'Flat', hills: 'Hills', mountains: 'Mountains' };
 const SHIP_TEXT: Record<string, string> = { shuttle: 'Shuttle', corvette: 'Corvette', freighter: 'Freighter', station: 'Station' };
-const DUNGEON_TEXT: Record<string, string> = { lair: 'Lair', dungeon: 'Dungeon', deep: 'Deep', crypt: 'Crypt', keep: 'Keep', mine: 'Mine' };
+const DUNGEON_TEXT: Record<string, string> = { lair: 'Lair', dungeon: 'Dungeon', deep: 'Deep', crypt: 'Crypt', keep: 'Keep', mine: 'Mine', stone: 'Stone', sewer: 'Sewer', ice: 'Ice', forge: 'Forge', temple: 'Sandstone', fungal: 'Fungal', sunken: 'Sunken' };
 const BUILDING_TEXT: Record<string, string> = { inn: 'Inn', tavern: 'Tavern', shop: 'Shop', smithy: 'Smithy', temple: 'Temple', guild: 'Guildhall', bathhouse: 'Bathhouse', library: 'Library', barracks: 'Barracks', stables: 'Stables', theatre: 'Playhouse', mill: 'Mill' };
 
 /** Where a VTT key is checked, and mailed again. The only places the plugin goes online. */
@@ -443,8 +443,9 @@ class TownMap extends MarkdownRenderChild {
 		const deck = s.decks[0];
 		if (!deck) return;
 		const bar = root.createDiv({ cls: 'mapsmith-bar' });
-		for (const [k, list] of [['size', DUNGEON_SIZES], ['kind', DUNGEON_KINDS]] as const) {
+		for (const [k, list] of [['size', DUNGEON_SIZES], ['kind', DUNGEON_KINDS], ['theme', DUNGEON_THEMES]] as const) {
 			const sel = bar.createEl('select', { cls: 'dropdown' });
+			if (k === 'theme') sel.setAttr('aria-label', 'Theme');
 			for (const v of list) sel.createEl('option', { text: DUNGEON_TEXT[v] ?? v, value: v });
 			sel.value = o[k];
 			sel.addEventListener('change', () => this.set(k, sel.value));
@@ -456,10 +457,11 @@ class TownMap extends MarkdownRenderChild {
 		if (problems.length) root.createDiv({ cls: 'mapsmith-problem', text: problems.join('. ') + '.' });
 
 		const dark = document.body.hasClass('theme-dark');
-		const pal = dark ? DUNGEON_DARK : DUNGEON_LIGHT;
-		const id = `ms${hashSeed(`${o.seed}:${o.size}:${o.kind}`).toString(36)}`;
+		// a theme with a dark floor takes the light inks, whichever theme Obsidian is in
+		const pal = dark || (!plain && darkFloor(o.theme)) ? DUNGEON_DARK : DUNGEON_LIGHT;
+		const id = `ms${hashSeed(`${o.seed}:${o.size}:${o.kind}:${o.theme}`).toString(36)}`;
 		// a keep stands in the open; a crypt and a mine are cut into rock
-		this.drawPlan(root, s, deck, 'What happened here', { ...pal, rock: o.kind !== 'keep' ? pal.rock : undefined, paint: plain ? undefined : dungeonPaint(o.kind, dark) }, id, 'dungeon', solo);
+		this.drawPlan(root, s, deck, 'What happened here', { ...pal, rock: o.kind !== 'keep' ? pal.rock : undefined, paint: plain ? undefined : dungeonPaint(o.kind, dark, o.theme) }, id, 'dungeon', solo);
 	}
 
 	drawBuilding(root: HTMLElement, o: BuildingOptions, problems: string[], plain = false) {

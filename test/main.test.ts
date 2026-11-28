@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { App, Modal, Notice, ctx, installDomHelpers, requestUrl } from './obsidian-shim';
 import MapsmithPlugin from '../src/main';
 import { generateDungeon } from '../src/dungeon';
+import { ICE_AROUND, ICE_FLOOR } from '../src/themes';
 import { cellAt, keyEntries, sideDelta } from '../src/ship/model';
 
 beforeAll(() => installDomHelpers());
@@ -156,6 +157,30 @@ describe('saving for a virtual tabletop', () => {
 		expect(plugin.settings.vtt).toBe(false);
 		requestUrl.reply = () => ({ status: 200, json: { ok: false, sold: false } });
 		expect(await plugin.checkKey()).toBe("Mapsmith Pro isn't sold yet.");
+	});
+});
+
+describe('a dungeon theme', () => {
+	const hrefs = (el: HTMLElement) => Array.from(el.querySelectorAll('pattern image')).map((i) => i.getAttribute('href'));
+	it('is picked from a list, written into the block, and paints the floor and the rock', async () => {
+		const { el, flush, content, render } = setup('# Crypt\n\n```mapsmith\nmap: dungeon\nseed: a\nkind: crypt\n```\n');
+		const theme = el.querySelector<HTMLSelectElement>('select[aria-label="Theme"]')!;
+		expect(Array.from(theme.options).map((o) => o.textContent)).toEqual(['Stone', 'Sewer', 'Ice', 'Forge', 'Sandstone', 'Fungal', 'Sunken']);
+		expect(theme.value).toBe('stone');
+		expect(hrefs(el)).not.toContain(ICE_FLOOR);
+		theme.value = 'ice';
+		theme.dispatchEvent(new Event('change'));
+		await flush();
+		expect(content()).toContain('theme: ice\n');
+		render();
+		expect(hrefs(el)).toContain(ICE_FLOOR);
+		expect(hrefs(el)).toContain(ICE_AROUND);
+		expect(el.querySelector<HTMLSelectElement>('select[aria-label="Theme"]')!.value).toBe('ice');
+	});
+
+	it('leaves the plain look alone', () => {
+		const { el } = setup('```mapsmith\nmap: dungeon\nseed: a\ntheme: forge\nlook: plain\n```\n');
+		expect(hrefs(el)).toEqual([]);
 	});
 });
 

@@ -1,17 +1,45 @@
 // Which painted textures go where. The pictures themselves are in textures.ts.
 
-import type { DungeonKind } from './dungeon';
+import type { DungeonKind, DungeonTheme } from './dungeon';
 import { SHIP_LIGHT, type Paint, type ShipPalette } from './ship/svg';
 import type { TownPaint } from './render';
 import { BAY, CAVE, COBBLE, GRASS, GRATE, PLATE, ROCK, STONE, WATER, WOOD } from './textures';
+import * as T from './themes';
 
 const DIM = 0.38;
 
-export function dungeonPaint(kind: DungeonKind, dark: boolean): Paint {
+interface Themed {
+	floor: string;
+	around: string;
+	/** the floor is dark, so walls, doors and fittings are drawn light whatever the reader's theme */
+	darkFloor?: boolean;
+	fittings: NonNullable<Paint['fittings']>;
+}
+
+const THEMED: Record<Exclude<DungeonTheme, 'stone'>, Themed> = {
+	sewer: { floor: T.SEWER_FLOOR, around: T.SEWER_AROUND, darkFloor: true, fittings: { stroke: '#120a08', fill: '#b9a58c', accent: '#7d6a55' } },
+	ice: { floor: T.ICE_FLOOR, around: T.ICE_AROUND, fittings: { stroke: '#0b2a44', fill: '#e8f6fb', accent: '#9fc9dc' } },
+	forge: { floor: T.FORGE_FLOOR, around: T.FORGE_AROUND, darkFloor: true, fittings: { stroke: '#0a0706', fill: '#a8a29a', accent: '#d9762b' } },
+	temple: { floor: T.TEMPLE_FLOOR, around: T.TEMPLE_AROUND, fittings: { stroke: '#3a2408', fill: '#f3dfae', accent: '#b98a3c' } },
+	fungal: { floor: T.FUNGAL_FLOOR, around: T.FUNGAL_AROUND, darkFloor: true, fittings: { stroke: '#04110f', fill: '#9fd8cc', accent: '#5aa596' } },
+	sunken: { floor: T.SUNKEN_FLOOR, around: T.SUNKEN_AROUND, fittings: { stroke: '#0c1a14', fill: '#cfd8b8', accent: '#7f9a78' } },
+};
+
+export function dungeonPaint(kind: DungeonKind, dark: boolean, theme: DungeonTheme = 'stone'): Paint {
 	const dim = dark ? DIM : 0;
+	if (theme !== 'stone') {
+		const t = THEMED[theme];
+		const d = dark ? (t.darkFloor ? 0.18 : DIM) : 0; // a dark floor is dimmed less
+		// a keep stands in the open: the theme is its yard, and its buildings stay flagstone so they can be told from it
+		if (kind === 'keep') return { floor: STONE, byTint: { 8: t.floor }, around: t.around, fittings: t.fittings, dim: d };
+		return { floor: t.floor, around: t.around, sunk: true, fittings: t.fittings, dim: d };
+	}
 	if (kind === 'keep') return { floor: STONE, byTint: { 8: CAVE }, around: GRASS, dim };
 	return { floor: kind === 'mine' ? CAVE : STONE, around: ROCK, sunk: true, dim };
 }
+
+/** True when a theme's floor is dark, so the plan's lines are drawn in the light inks. */
+export const darkFloor = (theme: DungeonTheme): boolean => theme !== 'stone' && !!THEMED[theme].darkFloor;
 
 /** a building's floors are boards, and a cellar's are stone with rock round it */
 export function buildingPaint(cellar: boolean, dark: boolean): Paint {

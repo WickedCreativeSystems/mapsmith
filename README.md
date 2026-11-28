@@ -124,8 +124,11 @@ kind: crypt
 | --- | --- |
 | `size` | `lair` (4 to 6 rooms), `dungeon` (8 to 10) or `deep` (13 to 16, with stairs going further down) |
 | `kind` | `crypt`, family vaults under the ground, `keep`, a fallen stronghold: buildings in a walled yard, a tower on each corner and a barred gate, or `mine`, old workings in a hill: drifts, pillar galleries, a flooded sump and the lode at the far end |
+| `theme` | how it's painted: `stone` (as before), `sewer`, `ice`, `forge`, `temple` (sandstone), `fungal` or `sunken`. The rooms, doors and notes stay the same; only the floor and the rock around it change. Also the third list above the map |
 | `explore` | solo play: the numbers of the rooms you've been in, such as `1, 3, 4`, `on` to start, or `off` to show the whole map. The **Explore** button writes it for you |
 | `found` | solo play: the rooms where a search found the secret doors. The **Search for secret doors** button writes it |
+
+![The same crypt in six themes: sewer, ice, forge, sandstone, fungal and sunken](docs/themes.jpg)
 
 Each room has a line on what's there, and some have a hazard or treasure; the room at the far end always has treasure. Above the map is the dungeon's story with a hook. **Open its note** writes a room to a folder named after the dungeon, and **New dungeon** rolls a new seed. The command **Insert a dungeon map** adds a dungeon block.
 

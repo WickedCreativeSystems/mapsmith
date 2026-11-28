@@ -11,6 +11,9 @@ export type DungeonSize = 'lair' | 'dungeon' | 'deep';
 export type DungeonKind = 'crypt' | 'keep' | 'mine';
 export const DUNGEON_SIZES: DungeonSize[] = ['lair', 'dungeon', 'deep'];
 export const DUNGEON_KINDS: DungeonKind[] = ['crypt', 'keep', 'mine'];
+/** How a dungeon is painted. Stone is the plain one: flagstones in a crypt and a keep, cave floor in a mine. The map itself doesn't change. */
+export const DUNGEON_THEMES = ['stone', 'sewer', 'ice', 'forge', 'temple', 'fungal', 'sunken'] as const;
+export type DungeonTheme = (typeof DUNGEON_THEMES)[number];
 
 const SW = 12, SH = 10, O = 8; // slot size in cells, and where the first slot starts
 const YARD = 8; // the keep's yard, a palette's ninth tint

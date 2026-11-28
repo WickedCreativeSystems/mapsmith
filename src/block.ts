@@ -2,14 +2,14 @@
 // changes one of them. Kept apart from main.ts so it can be tested without Obsidian.
 
 import { BUILDING_KINDS, buildingFor, type BuildingKind } from './building';
-import { DUNGEON_KINDS, DUNGEON_SIZES, type DungeonKind, type DungeonSize } from './dungeon';
+import { DUNGEON_KINDS, DUNGEON_SIZES, DUNGEON_THEMES, type DungeonKind, type DungeonSize, type DungeonTheme } from './dungeon';
 import { parseExplored } from './explore';
 import type { Mood, ShipSize } from './ship/generate';
 import type { RoomInfo } from './ship/model';
 import { REGION_DEFAULTS, siteBlock, type Region, type RegionOptions, type Site } from './region';
 import { DEFAULTS, LANDS, SIDES, SIZES, TERRAINS, WATERS, type Land, type Side, type Terrain, type Size, type Town, type TownOptions, type Water, type Place } from './town';
 
-export const KEYS = ['map', 'seed', 'size', 'water', 'side', 'walls', 'land', 'terrain', 'name', 'mood', 'deck', 'kind', 'explore', 'found', 'keeper', 'look'] as const;
+export const KEYS = ['map', 'seed', 'size', 'water', 'side', 'walls', 'land', 'terrain', 'name', 'mood', 'deck', 'kind', 'explore', 'found', 'keeper', 'look', 'theme'] as const;
 export type Key = (typeof KEYS)[number];
 
 export const MAPS = ['town', 'ship', 'dungeon', 'building', 'region'] as const;
@@ -31,6 +31,8 @@ export interface DungeonOptions {
 	seed: string;
 	size: DungeonSize;
 	kind: DungeonKind;
+	/** how it is painted; stone unless the block says */
+	theme: DungeonTheme;
 	name?: string;
 	/** solo play: the numbers of the rooms explored, or null when the whole map is shown */
 	explore: number[] | null;
@@ -134,7 +136,7 @@ export interface Parsed {
 export function parseBlock(src: string): Parsed {
 	const opts: TownOptions = { ...DEFAULTS };
 	const ship: ShipOptions = { seed: DEFAULTS.seed, size: 'corvette', mood: 'intact', deck: 1, explore: null, found: [] };
-	const dungeon: DungeonOptions = { seed: DEFAULTS.seed, size: 'dungeon', kind: 'crypt', explore: null, found: [] };
+	const dungeon: DungeonOptions = { seed: DEFAULTS.seed, size: 'dungeon', kind: 'crypt', theme: 'stone', explore: null, found: [] };
 	const building: BuildingOptions = { seed: DEFAULTS.seed, kind: 'inn', floor: 1, explore: null, found: [] };
 	const problems: string[] = [];
 	let kind = ''; // a dungeon's kinds and a building's differ too
@@ -199,6 +201,12 @@ export function parseBlock(src: string): Parsed {
 			if (v === 'plain' || v === 'flat') plain = true;
 			else if (v === 'painted' || v === 'paint' || v === '') plain = false;
 			else problems.push('look can be painted or plain');
+		} else if (key === 'theme') {
+			// not through clean(): "forge" there means a smithy
+			const v = val.trim().toLowerCase();
+			if ((DUNGEON_THEMES as readonly string[]).includes(v)) dungeon.theme = v as DungeonTheme;
+			else if (v === '' || v === 'none' || v === 'plain') dungeon.theme = 'stone';
+			else problems.push(`theme can be ${DUNGEON_THEMES.slice(0, -1).join(', ')} or ${DUNGEON_THEMES[DUNGEON_THEMES.length - 1]}`);
 		} else problems.push(`no key "${key}"; try ${KEYS.join(', ')}`);
 	}
 	if (kind && map === 'building') {

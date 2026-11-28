@@ -80,7 +80,8 @@ export function atlasMap(u: UVTT, mapPath: string, background: string, places: A
 			widgetSettings: { widgets: {}, globalVisible: true, position: 'top', scale: 1 },
 			dmNotePath: null,
 			tokenSettings: { showNameplates: false, hiddenResources: [], showInstanceBadges: true, tokenRingSize: 1, showHPBars: true, showStressBars: false },
-			initiative: { entries: [], currentIndex: -1, round: 0, isActive: false },
+			// 28 Nov: the Armarium refuses a scene without config; every scene shared there carries this one
+				initiative: { entries: [], currentIndex: -1, round: 0, isActive: false, config: { autoSort: true } },
 			initiativeTrackerOpen: false,
 			diceLog: [],
 			pinnedNotePreviews: {},

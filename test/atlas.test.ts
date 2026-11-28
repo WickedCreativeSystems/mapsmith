@@ -57,6 +57,8 @@ describe('Atlas VTT collection', () => {
 		expect(Object.values(m.state.objects.lights)).toEqual([expect.objectContaining({ x: 385, y: 1715, emission: expect.objectContaining({ bright: 10, dim: 20, color: '#ffb35c' }) })]);
 		expect(m.state.objects.pins).toEqual({ pin_1: { id: 'pin_1', kind: 'pin', x: 140, y: 245, notePath: 'A/3 Hall.md', icon: 'number', label: '3' } });
 		expect(m.state.grid.size).toBe(70);
+		// the Armarium's checks refuse a scene whose initiative has no config
+		expect(m.state.initiative).toEqual({ entries: [], currentIndex: -1, round: 0, isActive: false, config: { autoSort: true } });
 	});
 
 	it('packs a zip Atlas can read: manifest, files at their vault paths, hashes that match', async () => {

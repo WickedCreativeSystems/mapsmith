@@ -14,9 +14,9 @@ Every map has numbered places: the market, the temple, the inn, the smithy, the 
 
 ## Install
 
-From Obsidian: Settings → Community plugins → Browse → search "Mapsmith", then Install and Enable.
+From Obsidian: open Settings → Community plugins. A new vault starts in Restricted mode, with no Browse button: press **Exit Restricted mode** (not **Turn on and reload**, which turns Restricted mode back on). Then press **Browse**, search "Mapsmith", press **Install**, then **Enable**.
 
-By hand: copy `main.js`, `manifest.json` and `styles.css` from the latest release into `<your vault>/.obsidian/plugins/mapsmith/`, then enable it under Community plugins.
+By hand: download `main.js`, `manifest.json` and `styles.css` from [the latest release](https://github.com/WickedCreativeSystems/mapsmith/releases/latest) into `<your vault>/.obsidian/plugins/mapsmith/`. Make the `plugins` and `mapsmith` folders if they aren't there. `.obsidian` is a hidden folder, so turn on hidden files in your file manager to see it. Then open Settings → Community plugins, press **Exit Restricted mode** if it shows, press the reload button (the circular-arrow icon) next to Installed plugins, and switch Mapsmith on.
 
 ## Use
 

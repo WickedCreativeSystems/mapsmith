@@ -6,6 +6,7 @@ import { blocksSight } from './ship/stamps';
 import { add, dist, mean, norm, scale, segDist, sub, type Pt as P } from './geom';
 import type { Town } from './town';
 import type { Region } from './region';
+import { outdoorObstacles, woodEdges, type Outdoor } from './outdoor';
 
 interface Pt {
 	x: number;
@@ -143,6 +144,22 @@ export function regionUvttData(R: Region, pixelsPerGrid: number): UVTT {
 		portals: [],
 		environment: { baked_lighting: false, ambient_light: 'ffffffff' },
 		lights: [],
+		image: '',
+	};
+}
+
+/** An outdoor battle map for a virtual tabletop: five feet a square, the edges of the woods block sight, so do the
+ *  boulders and the cart, and the campfire gives light. */
+export function outdoorUvttData(O: Outdoor, pixelsPerGrid: number): UVTT {
+	const at = (q: P): Pt => ({ x: r3(q.x), y: r3(q.y) });
+	return {
+		format: 0.3,
+		resolution: { map_origin: { x: 0, y: 0 }, map_size: { x: O.w, y: O.h }, pixels_per_grid: pixelsPerGrid },
+		line_of_sight: woodEdges(O).map((l) => l.map(at)),
+		objects_line_of_sight: outdoorObstacles(O).map((l) => l.map(at)),
+		portals: [],
+		environment: { baked_lighting: false, ambient_light: 'ffffffff' },
+		lights: O.features.filter((ft) => ft.kind === 'campfire').map((ft) => ({ position: at(ft.at), range: 6, intensity: 1, color: 'ffffb35c', shadows: true })),
 		image: '',
 	};
 }

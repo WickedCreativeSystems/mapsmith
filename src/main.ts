@@ -1,8 +1,9 @@
 import { App, Editor, MarkdownPostProcessorContext, MarkdownRenderChild, Notice, Platform, Plugin, PluginSettingTab, SettingDefinitionItem, TFile, base64ToArrayBuffer, normalizePath, requestUrl } from 'obsidian';
 import { BUILDING_KINDS, CELLAR, buildingFor, generateBuilding } from './building';
 import { DUNGEON_KINDS, DUNGEON_SIZES, DUNGEON_THEMES, generateDungeon } from './dungeon';
-import { SHIP_SIZES, editBlock, newSeed, noteName, parseBlock, placeNote, regionNote, roomNote, setKey, type BuildingOptions, type DungeonOptions, type Key, type ShipOptions } from './block';
+import { SHIP_SIZES, editBlock, newSeed, noteName, outdoorNote, parseBlock, placeNote, regionNote, roomNote, setKey, type BuildingOptions, type DungeonOptions, type Key, type ShipOptions } from './block';
 import { DARK, LIGHT, renderTown, toDom, toString, type Node as SvgNode } from './render';
+import { generateOutdoor, renderOutdoor, outdoorPalette, type OutdoorOptions } from './outdoor';
 import { REGION_WATERS, generateRegion, renderRegion, type RegionOptions } from './region';
 import { ProPreview } from './preview';
 import { hashSeed } from './rng';
@@ -11,10 +12,10 @@ import { badgeSpots, bounds, keyEntries, type Deck, type RoomInfo } from './ship
 import { atlasCollection, collectionFile, type AtlasPlace } from './atlas';
 import { boarding, explore, onEntering, type Explored } from './explore';
 import { DUNGEON_DARK, DUNGEON_LIGHT, SHIP_DARK, SHIP_LIGHT, renderDeck, type ShipPalette } from './ship/svg';
-import { buildingPaint, darkFloor, dungeonPaint, shipPainted, townPaint } from './paint';
+import { buildingPaint, darkFloor, dungeonPaint, outdoorPaint, shipPainted, townPaint } from './paint';
 import { SIZES, TERRAINS, WATERS, generateTown, type Place, type Town } from './town';
 import { onTheWay, walk } from './townplay';
-import { gridPixels, regionUvttData, svgToPng, townMetres, townUvttData, uvttData, type UVTT } from './vtt';
+import { gridPixels, outdoorUvttData, regionUvttData, svgToPng, townMetres, townUvttData, uvttData, type UVTT } from './vtt';
 
 /** "Click" on a desktop, "Tap" on a phone or tablet, for the hints under the maps. */
 const click = () => (Platform.isMobile ? 'Tap' : 'Click');
@@ -23,6 +24,7 @@ const SIZE_TEXT: Record<string, string> = { hamlet: 'Hamlet', village: 'Village'
 const WATER_TEXT: Record<string, string> = { none: 'No water', river: 'River', coast: 'Coast', estuary: 'River mouth', lake: 'Lake' };
 const REGION_WATER_TEXT: Record<string, string> = { river: 'River', coast: 'Coast', none: 'Inland' };
 const SIDE_TEXT: Record<string, string> = { north: 'Sea to the north', south: 'Sea to the south', east: 'Sea to the east', west: 'Sea to the west' };
+const OUTDOOR_TEXT: Record<string, string> = { road: 'Forest road' };
 const TERRAIN_TEXT: Record<string, string> = { flat: 'Flat', hills: 'Hills', mountains: 'Mountains' };
 const SHIP_TEXT: Record<string, string> = { shuttle: 'Shuttle', corvette: 'Corvette', freighter: 'Freighter', station: 'Station' };
 const DUNGEON_TEXT: Record<string, string> = { lair: 'Lair', dungeon: 'Dungeon', deep: 'Deep', crypt: 'Crypt', keep: 'Keep', mine: 'Mine', stone: 'Stone', sewer: 'Sewer', ice: 'Ice', forge: 'Forge', temple: 'Sandstone', fungal: 'Fungal', sunken: 'Sunken' };
@@ -70,6 +72,11 @@ export default class MapsmithPlugin extends Plugin {
 			id: 'insert-dungeon',
 			name: 'Insert a dungeon map',
 			editorCallback: (editor: Editor) => editor.replaceSelection(`\`\`\`mapsmith\nmap: dungeon\nseed: ${newSeed()}\nsize: dungeon\nkind: crypt\n\`\`\`\n`),
+		});
+		this.addCommand({
+			id: 'insert-outdoor',
+			name: 'Insert an outdoor battle map',
+			editorCallback: (editor: Editor) => editor.replaceSelection(`\`\`\`mapsmith\nmap: outdoor\nseed: ${newSeed()}\nkind: road\n\`\`\`\n`),
 		});
 		this.addCommand({
 			id: 'insert-building',
@@ -242,7 +249,7 @@ class TownMap extends MarkdownRenderChild {
 		const root = this.containerEl;
 		root.empty();
 		root.addClass('mapsmith');
-		const { map, opts, ship, dungeon, building, region, explore: walked, plain, problems } = parseBlock(this.src);
+		const { map, opts, ship, dungeon, building, region, outdoor, explore: walked, plain, problems } = parseBlock(this.src);
 		if (map === 'ship') {
 			this.drawShip(root, ship, problems, plain);
 			return;
@@ -257,6 +264,10 @@ class TownMap extends MarkdownRenderChild {
 		}
 		if (map === 'region') {
 			this.drawRegion(root, region, problems, plain);
+			return;
+		}
+		if (map === 'outdoor') {
+			this.drawOutdoor(root, outdoor, problems, plain);
 			return;
 		}
 		const t = generateTown(opts);
@@ -398,6 +409,56 @@ class TownMap extends MarkdownRenderChild {
 			card.createDiv({ cls: 'mapsmith-card-sub', text: s.kind === 'settlement' ? 'Its note has a map of the town.' : 'Its note has a map of what lies inside.' });
 			const open = card.createEl('button', { text: 'Open its note' });
 			open.addEventListener('click', () => void this.plugin.openNote(R.name, noteName(s), () => regionNote(R, s, this.ctx.sourcePath), this.ctx.sourcePath));
+		});
+	}
+
+	/** A battle map out in the country, five feet a square: each numbered spot has a line and a hook, and its own note. */
+	drawOutdoor(root: HTMLElement, o: OutdoorOptions, problems: string[], plain = false) {
+		const O = generateOutdoor(o);
+		const bar = root.createDiv({ cls: 'mapsmith-bar' });
+		const kind = bar.createEl('select', { cls: 'dropdown' });
+		for (const k of Object.keys(OUTDOOR_TEXT)) kind.createEl('option', { text: OUTDOOR_TEXT[k], value: k });
+		kind.value = o.kind;
+		kind.addEventListener('change', () => this.set('kind', kind.value));
+		this.lookToggle(bar, plain);
+		const again = bar.createEl('button', { text: 'New map', cls: 'mod-cta' });
+		again.addEventListener('click', () => this.set('seed', newSeed()));
+		if (problems.length) root.createDiv({ cls: 'mapsmith-problem', text: problems.join('. ') + '.' });
+
+		const dark = document.body.hasClass('theme-dark');
+		const frame = root.createDiv({ cls: 'mapsmith-map' });
+		const svg = toDom(renderOutdoor(O, { palette: outdoorPalette(dark), paint: plain ? undefined : outdoorPaint(dark) }), frame);
+		const card = root.createDiv({ cls: 'mapsmith-card' });
+		const key = root.createEl('ol', { cls: 'mapsmith-key' });
+		const items = O.spots.map((s) => {
+			const li = key.createEl('li');
+			li.createSpan({ cls: 'mapsmith-key-name', text: s.name });
+			li.createSpan({ cls: 'mapsmith-key-label', text: s.label });
+			return li;
+		});
+		this.plugin.saveButtons(root, this.ctx.sourcePath, () => ({
+			// the players' map: no numbers, no title and no grid (the tabletop draws its own)
+			data: outdoorUvttData(O, 0),
+			svg: renderOutdoor(O, { palette: outdoorPalette(false), labels: false, title: false, grid: false, paint: plain ? undefined : outdoorPaint(false) }),
+			name: O.name,
+			more: ' One square is five feet.',
+			places: O.spots.map((s) => ({ n: s.n, x: s.at.x, y: s.at.y, path: `${O.name}/${noteName(s)}.md`, text: outdoorNote(O, s, this.ctx.sourcePath) })),
+		}));
+		this.pickable(svg, items, (i) => {
+			card.empty();
+			const s = O.spots[i];
+			if (!s) {
+				card.createDiv({ cls: 'mapsmith-hint', text: `${click()} a number to see the spot and its hook.` });
+				return;
+			}
+			const head = card.createDiv({ cls: 'mapsmith-card-head' });
+			head.createSpan({ cls: 'mapsmith-card-n', text: String(s.n) });
+			head.createSpan({ cls: 'mapsmith-card-name', text: s.name });
+			card.createDiv({ cls: 'mapsmith-card-sub', text: s.label });
+			card.createDiv({ text: s.line });
+			card.createDiv({ text: `Hook: ${s.hook}` });
+			const open = card.createEl('button', { text: 'Open its note' });
+			open.addEventListener('click', () => void this.plugin.openNote(O.name, noteName(s), () => outdoorNote(O, s, this.ctx.sourcePath), this.ctx.sourcePath));
 		});
 	}
 

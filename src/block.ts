@@ -6,13 +6,14 @@ import { DUNGEON_KINDS, DUNGEON_SIZES, DUNGEON_THEMES, type DungeonKind, type Du
 import { parseExplored } from './explore';
 import type { Mood, ShipSize } from './ship/generate';
 import type { RoomInfo } from './ship/model';
+import { OUTDOOR_DEFAULTS, OUTDOOR_KINDS, type Outdoor, type OutdoorKind, type OutdoorOptions, type Spot } from './outdoor';
 import { REGION_DEFAULTS, siteBlock, type Region, type RegionOptions, type Site } from './region';
 import { DEFAULTS, LANDS, SIDES, SIZES, TERRAINS, WATERS, type Land, type Side, type Terrain, type Size, type Town, type TownOptions, type Water, type Place } from './town';
 
 export const KEYS = ['map', 'seed', 'size', 'water', 'side', 'walls', 'land', 'terrain', 'name', 'mood', 'deck', 'kind', 'explore', 'found', 'keeper', 'look', 'theme'] as const;
 export type Key = (typeof KEYS)[number];
 
-export const MAPS = ['town', 'ship', 'dungeon', 'building', 'region'] as const;
+export const MAPS = ['town', 'ship', 'dungeon', 'building', 'region', 'outdoor'] as const;
 export type MapKind = (typeof MAPS)[number];
 export const SHIP_SIZES: ShipSize[] = ['shuttle', 'corvette', 'freighter', 'station'];
 export const MOODS: Mood[] = ['intact', 'derelict'];
@@ -55,6 +56,12 @@ const ALIAS: Record<string, string> = {
 	landscape: 'region',
 	overland: 'region',
 	countryside: 'region',
+	outdoors: 'outdoor',
+	wilderness: 'outdoor',
+	wilds: 'outdoor',
+	woods: 'outdoor',
+	forest: 'outdoor',
+	battlefield: 'outdoor',
 	inland: 'none',
 	house: 'building',
 	pub: 'tavern',
@@ -126,6 +133,8 @@ export interface Parsed {
 	building: BuildingOptions;
 	/** the country around the towns: water is river, coast or none, and the land is hilly unless the block says */
 	region: RegionOptions;
+	/** a battle map out of doors, five feet a square */
+	outdoor: OutdoorOptions;
 	/** solo play in a town: the places walked to, or null when the whole map is shown */
 	explore: number[] | null;
 	/** look: plain draws the flat plan without the painted ground */
@@ -209,7 +218,12 @@ export function parseBlock(src: string): Parsed {
 			else problems.push(`theme can be ${DUNGEON_THEMES.slice(0, -1).join(', ')} or ${DUNGEON_THEMES[DUNGEON_THEMES.length - 1]}`);
 		} else problems.push(`no key "${key}"; try ${KEYS.join(', ')}`);
 	}
-	if (kind && map === 'building') {
+	const outdoor: OutdoorOptions = { ...OUTDOOR_DEFAULTS, seed: opts.seed, name: opts.name };
+	if (kind && map === 'outdoor') {
+		const v = kind === 'forest road' || kind === 'forest' || kind === 'outdoor' || kind === 'path' ? 'road' : kind;
+		if ((OUTDOOR_KINDS as string[]).includes(v)) outdoor.kind = v as OutdoorKind;
+		else problems.push(`an outdoor map's kind can be ${OUTDOOR_KINDS.join(', ')}`);
+	} else if (kind && map === 'building') {
 		if ((BUILDING_KINDS as string[]).includes(kind)) building.kind = kind as BuildingKind;
 		else problems.push(`a building's kind can be ${BUILDING_KINDS.join(', ')}`);
 	} else if (kind) {
@@ -217,6 +231,7 @@ export function parseBlock(src: string): Parsed {
 		else problems.push(`kind can be ${DUNGEON_KINDS.slice(0, -1).join(', ')} or ${DUNGEON_KINDS[DUNGEON_KINDS.length - 1] ?? ''}`);
 	}
 	if (size && map === 'building') problems.push("a building's size comes from its kind");
+	else if (size && map === 'outdoor') problems.push('an outdoor map is always 36 by 24 squares');
 	else if (size && map === 'ship') {
 		if ((SHIP_SIZES as string[]).includes(size)) ship.size = size as ShipSize;
 		else problems.push(`a ship's size can be ${SHIP_SIZES.join(', ')}`);
@@ -235,7 +250,7 @@ export function parseBlock(src: string): Parsed {
 		land: opts.land,
 		name: opts.name,
 	};
-	return { map, opts, ship, dungeon, building, region, explore, plain, problems };
+	return { map, opts, ship, dungeon, building, region, outdoor, explore, plain, problems };
 }
 
 // The block's body with `key` set to `value`: the first line for that key is rewritten, or a line is added.
@@ -348,6 +363,31 @@ export function regionNote(R: Region, s: Site, mapNote: string): string {
 		'```mapsmith',
 		...siteBlock(R, s),
 		'```',
+		'',
+		'## Notes',
+		'',
+		'',
+	].join('\n');
+}
+
+// The note a numbered spot on an outdoor map gets: what the map says, and the hook.
+export function outdoorNote(O: Outdoor, s: Spot, mapNote: string): string {
+	const link = mapNote.replace(/\.md$/, '');
+	return [
+		'---',
+		`map: "${O.name}"`,
+		`spot: ${s.n}`,
+		`kind: ${s.label.toLowerCase()}`,
+		'---',
+		`# ${s.name}`,
+		'',
+		`*${s.label} on ${O.name.replace(/^The /, 'the ')}, number ${s.n} on the [[${link}|map]].*`,
+		'',
+		s.line,
+		'',
+		'## Hook',
+		'',
+		s.hook,
 		'',
 		'## Notes',
 		'',

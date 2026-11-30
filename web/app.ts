@@ -15,6 +15,7 @@ const BLOCKS: Record<string, string> = {
 	dungeon: 'map: dungeon\nseed: saltmarch\nsize: dungeon\nkind: crypt',
 	ship: 'map: ship\nseed: saltmarch\nsize: freighter\nmood: derelict',
 	building: 'map: building\nseed: saltmarch\nkind: inn',
+	outdoor: 'map: outdoor\nseed: oakford\nkind: road',
 };
 const fence = (body: string) => '```mapsmith\n' + body + '\n```';
 

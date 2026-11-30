@@ -3,6 +3,7 @@
 import type { DungeonKind, DungeonTheme } from './dungeon';
 import { SHIP_LIGHT, type Paint, type ShipPalette } from './ship/svg';
 import type { TownPaint } from './render';
+import type { OutdoorPaint } from './outdoor';
 import { BAY, CAVE, COBBLE, GRASS, GRATE, PLATE, ROCK, STONE, WATER, WOOD } from './textures';
 import * as T from './themes';
 
@@ -49,6 +50,11 @@ export function buildingPaint(cellar: boolean, dark: boolean): Paint {
 
 export function townPaint(dark: boolean): TownPaint {
 	return { grass: GRASS, cobble: COBBLE, water: WATER, strength: dark ? 0.45 : 1 };
+}
+
+/** Grass in the open, packed dirt on the road and the trail, rock for the boulders. */
+export function outdoorPaint(dark: boolean): OutdoorPaint {
+	return { grass: GRASS, dirt: CAVE, rock: ROCK, strength: dark ? 0.45 : 1 };
 }
 
 /** A ship in steel: plated rooms, grated corridors, heavy plate in the engine rooms and holds, out in black space. */

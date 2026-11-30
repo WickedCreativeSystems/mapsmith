@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { outdoorNote, parseBlock } from '../src/block';
-import { generateOutdoor, renderOutdoor, woodEdges, outdoorObstacles, ROAD } from '../src/outdoor';
+import { generateOutdoor, renderOutdoor, woodEdges, outdoorObstacles, ROAD, WATER } from '../src/outdoor';
 import { outdoorPaint } from '../src/paint';
 import { toString } from '../src/render';
 import { outdoorUvttData } from '../src/vtt';
@@ -77,6 +77,56 @@ describe('outdoor spacing', () => {
 			const oak = O.features.find((f) => f.kind === 'log' && f.hl > 2);
 			const cart = O.features.find((f) => f.kind === 'cart');
 			if (oak && cart) expect(Math.abs(oak.at.x - cart.at.x)).toBeGreaterThan(5);
+		}
+	});
+});
+
+describe('river crossings', () => {
+	const cell = (O: ReturnType<typeof generateOutdoor>, x: number, y: number) => O.cells[Math.floor(y) * O.w + Math.floor(x)];
+
+	it('runs a river top to bottom that the road crosses once, by a bridge or a ford', () => {
+		const seen = new Set<string>();
+		for (const seed of SEEDS) {
+			const O = generateOutdoor({ seed, kind: 'river' });
+			expect(O.river && O.river.length).toBeGreaterThan(1);
+			expect(O.cells.includes(WATER)).toBe(true);
+			expect(O.cells.includes(ROAD)).toBe(true);
+			expect(O.crossing === 'bridge' || O.crossing === 'ford').toBe(true);
+			seen.add(O.crossing!);
+			expect(O.name).toMatch(O.crossing === 'bridge' ? / Bridge on the / : /ford on the /);
+			const s = O.spots.find((p) => p.kind === O.crossing);
+			expect(s).toBeTruthy();
+			expect(Math.hypot(s!.at.x - O.crossAt!.x, s!.at.y - O.crossAt!.y)).toBeLessThan(3);
+		}
+		expect(seen.size).toBe(2);
+	});
+
+	it('keeps every spot, the camp and the cart out of the water, and the camp clear of the edges', () => {
+		for (let i = 0; i < 120; i++) {
+			const O = generateOutdoor({ seed: `r${i}`, kind: 'river' });
+			expect(O.spots.length).toBeGreaterThanOrEqual(5);
+			expect(O.spots.length).toBeLessThanOrEqual(7);
+			for (const s of O.spots) if (s.kind !== O.crossing && s.kind !== 'boat' && s.kind !== 'reeds') expect(cell(O, s.at.x, s.at.y), `${i} ${s.kind}`).not.toBe(WATER);
+			for (const f of O.features) if (f.kind !== 'boat' && f.kind !== 'boulder') expect(cell(O, f.at.x, f.at.y), `${i} ${f.kind}`).not.toBe(WATER);
+			for (const t of O.trees) expect(cell(O, t.x, t.y), `${i} tree`).not.toBe(WATER);
+			const camp = O.features.find((f) => f.kind === 'campfire')!;
+			expect(camp.at.y, `${i} camp under the title or off the edge`).toBeGreaterThanOrEqual(3);
+			expect(camp.at.y, `${i} camp off the edge`).toBeLessThanOrEqual(O.h - 3);
+		}
+	});
+
+	it('draws the same crossing from the same seed, and leaves the forest road as it was', () => {
+		const a = toString(renderOutdoor(generateOutdoor({ seed: 'oakford', kind: 'river' }), { paint: outdoorPaint(true) }));
+		expect(a).toBe(toString(renderOutdoor(generateOutdoor({ seed: 'oakford', kind: 'river' }), { paint: outdoorPaint(true) })));
+		expect(generateOutdoor({ seed: 'oakford' }).river).toBeNull();
+		expect(generateOutdoor({ seed: 'oakford' }).cells.includes(WATER)).toBe(false);
+	});
+
+	it('reads the block by the river names', () => {
+		for (const k of ['river', 'river crossing', 'ford', 'bridge', 'crossing']) {
+			const b = parseBlock(`map: outdoor\nkind: ${k}`);
+			expect(b.outdoor.kind).toBe('river');
+			expect(b.problems).toEqual([]);
 		}
 	});
 });

@@ -7,8 +7,8 @@ import { add, chaikin, dist, pt, sub, type Pt } from './geom';
 import { DARK, LIGHT, el, f, g, type Node } from './render';
 import { fork, int, makeNoise, makeRng, pick, range, shuffle, type Rng } from './rng';
 
-export type OutdoorKind = 'road';
-export const OUTDOOR_KINDS: OutdoorKind[] = ['road'];
+export type OutdoorKind = 'road' | 'river';
+export const OUTDOOR_KINDS: OutdoorKind[] = ['road', 'river'];
 
 export interface OutdoorOptions {
 	seed: string;
@@ -18,9 +18,9 @@ export interface OutdoorOptions {
 export const OUTDOOR_DEFAULTS: OutdoorOptions = { seed: 'mapsmith', kind: 'road' };
 
 /** What a square is. Trees block sight; brush and rock are hard going. */
-export const GRASS = 0, ROAD = 1, TRAIL = 2, TREE = 3, BRUSH = 4, ROCK = 5;
+export const GRASS = 0, ROAD = 1, TRAIL = 2, TREE = 3, BRUSH = 4, ROCK = 5, WATER = 6;
 
-export type FeatureKind = 'log' | 'cart' | 'boulder' | 'campfire' | 'waystone' | 'stump';
+export type FeatureKind = 'log' | 'cart' | 'boulder' | 'campfire' | 'waystone' | 'stump' | 'boat';
 
 export interface Feature {
 	kind: FeatureKind;
@@ -32,7 +32,7 @@ export interface Feature {
 	angle: number;
 }
 
-export type SpotKind = 'cart' | 'camp' | 'log' | 'boulders' | 'waystone' | 'hollow' | 'trail' | 'bend';
+export type SpotKind = 'cart' | 'camp' | 'log' | 'boulders' | 'waystone' | 'hollow' | 'trail' | 'bend' | 'ford' | 'bridge' | 'boat' | 'reeds';
 
 export interface Spot {
 	n: number;
@@ -57,6 +57,12 @@ export interface Outdoor {
 	brush: { x: number; y: number; r: number }[];
 	features: Feature[];
 	spots: Spot[];
+	/** a river crossing: the river's middle line top to bottom, its width, how the road crosses it and where */
+	river: Pt[] | null;
+	riverW: number;
+	crossing: 'bridge' | 'ford' | null;
+	crossAt: Pt | null;
+	reeds: { x: number; y: number; r: number }[];
 }
 
 /** Pixels a square in the drawing. */
@@ -64,6 +70,7 @@ export const SQ = 40;
 const W = 36, H = 24;
 
 const ROAD_NAMES = ['Old', "King's", 'Low', 'Salt', "Drover's", "Pilgrim's", 'Long', 'Mill', 'Hollow', "Tinker's", 'Grey', 'North'];
+const RIVER_NAMES = ['Wend', 'Swale', 'Hollin', 'Tarrow', 'Lissen', 'Maddow', 'Brenna', 'Withy', 'Sorrel', 'Eddle', 'Rushmere', 'Coldwater'];
 const WOOD_NAMES = ['Ash', 'Thorn', 'Elder', 'Raven', 'Hart', 'Wolf', 'Bramble', 'Oak', 'Yew', 'Briar', 'Fern', 'Moss'];
 
 interface SpotText {
@@ -186,6 +193,62 @@ const TEXT: Record<SpotKind, SpotText> = {
 			'Carters say a toll is taken here, by people who are not the lord\'s men.',
 		],
 	},
+	ford: {
+		names: ['The ford', 'The shallows', 'The stepping stones'],
+		label: 'Ford',
+		lines: [
+			'The road runs down into the river and out the far side. The water is knee deep and quick over the stones.',
+			'A line of flat stones across the shallows, slick with weed. A cart can cross here; a man in armour should take care.',
+			'The river spreads wide and shallow here, the road a pale stripe under the water.',
+		],
+		hooks: [
+			'The river is up after rain in the hills. Halfway across it reaches the waist, and the current pulls.',
+			'Something lives under the stones of the ford and takes a toll from anyone who crosses alone.',
+			'Two riders wait on the far bank, and they are in no hurry to let the party out of the water.',
+		],
+	},
+	bridge: {
+		names: ['The old bridge', 'The plank bridge', 'The toll bridge'],
+		label: 'Bridge',
+		lines: [
+			'A timber bridge on stone piers, its rails worn smooth by hands. One plank near the middle is new.',
+			'A narrow bridge of planks over fast water, wide enough for one cart at a time.',
+			'A bridge with a toll box nailed to the rail, its lid forced open.',
+		],
+		hooks: [
+			'The new plank is sawn nearly through underneath. Whoever did it is watching from the reeds.',
+			'The toll-keeper has not been seen for a week, and someone has been sleeping under the bridge.',
+			'Fishermen say a body went off this bridge three nights ago and never came up downstream.',
+		],
+	},
+	boat: {
+		names: ['The rowboat', 'The beached skiff', 'The ferryman\'s boat'],
+		label: 'Boat',
+		lines: [
+			'A rowboat pulled up on the bank, oars shipped, a coil of wet rope in the bottom.',
+			'A skiff run up on the mud, half full of rainwater.',
+			'A flat boat on the bank, the rope that tied it cut through.',
+		],
+		hooks: [
+			'There is a bundle under the seat wrapped in oilcloth, and it is heavy.',
+			'Its owner is in the reeds downstream, face down, and has not been there long.',
+			'It is the only way downstream that does not pass the bridge-guards at dusk.',
+		],
+	},
+	reeds: {
+		names: ['The reed bed', 'The rushes', 'The sedge'],
+		label: 'Reeds',
+		lines: [
+			'Reeds taller than a man along the bank, thick enough to hide a boat.',
+			'A bed of rushes where the bank goes soft, loud with frogs until something comes near.',
+			'Bulrushes and mud, and a path flattened through them to the water.',
+		],
+		hooks: [
+			'Someone in the reeds is breathing through a hollow stem.',
+			'Eels as long as a man feed here at dusk, and the frogs fall silent first.',
+			'A heron stands here every day. Today there is a crossbow bolt in the mud where it stood.',
+		],
+	},
 };
 
 const idx = (x: number, y: number) => y * W + x;
@@ -202,6 +265,29 @@ function roadLine(r: Rng): Pt[] {
 		out.push(pt(x, Math.max(3.5, Math.min(H - 3.5, y))));
 	}
 	return chaikin(out, 2);
+}
+
+/** The river's middle line, top to bottom, in squares. */
+function riverLine(r: Rng): Pt[] {
+	const x0 = range(r, W * 0.4, W * 0.6);
+	const amp = range(r, 2, 3.2), freq = range(r, 0.14, 0.24), ph = r() * Math.PI * 2;
+	const drift = range(r, -0.15, 0.15);
+	const n = makeNoise(fork(r, 'bends'));
+	const out: Pt[] = [];
+	for (let y = -2; y <= H + 2; y += 1) out.push(pt(x0 + drift * (y - H / 2) + amp * Math.sin(y * freq + ph) + (n(y * 0.15, 5.1) - 0.5) * 2.5, y));
+	return chaikin(out, 2);
+}
+
+/** The point on a line nearest y, by y alone (the river runs top to bottom). */
+function atY(line: Pt[], y: number): Pt {
+	for (let i = 0; i + 1 < line.length; i++) {
+		const a = line[i] as Pt, b = line[i + 1] as Pt;
+		if (a.y <= y && b.y >= y) {
+			const t = b.y === a.y ? 0 : (y - a.y) / (b.y - a.y);
+			return pt(a.x + (b.x - a.x) * t, y);
+		}
+	}
+	return line[line.length - 1] as Pt;
 }
 
 /** Squares from a point to the nearest part of a line. */
@@ -231,41 +317,112 @@ function atX(line: Pt[], x: number): Pt {
 export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 	const opts: OutdoorOptions = { ...OUTDOOR_DEFAULTS, ...input };
 	const r = makeRng(`${opts.seed}:outdoor:${opts.kind}`);
-	const name = opts.name ?? `The ${pick(fork(r, 'name'), ROAD_NAMES)} Road through ${pick(fork(r, 'wood'), WOOD_NAMES)}wood`;
+	const isRiver = opts.kind === 'river';
+	let name = isRiver ? '' : opts.name ?? `The ${pick(fork(r, 'name'), ROAD_NAMES)} Road through ${pick(fork(r, 'wood'), WOOD_NAMES)}wood`;
 	const road = roadLine(fork(r, 'line'));
 	const roadW = range(r, 2, 2.6);
 	const cells = new Uint8Array(W * H);
 	const mid = (x: number, y: number) => pt(x + 0.5, y + 0.5);
 
-	// how far each square is from the road
+	// a river crossing: the river runs top to bottom and the road crosses it once, by a bridge or a ford
+	let river: Pt[] | null = null, riverW = 0, crossing: 'bridge' | 'ford' | null = null, crossAt: Pt | null = null;
+	if (isRiver) {
+		const rr = fork(r, 'river');
+		river = riverLine(rr);
+		riverW = range(rr, 3, 4.5);
+		crossing = rr() < 0.5 ? 'bridge' : 'ford';
+		let bd = Infinity;
+		for (const q of road) {
+			if (q.x < 4 || q.x > W - 4) continue;
+			const d = nearLine(q, river);
+			if (d < bd) [crossAt, bd] = [q, d];
+		}
+		const nr = fork(r, 'name'), rv = pick(nr, RIVER_NAMES);
+		name = opts.name ?? (crossing === 'bridge' ? `The ${pick(nr, ROAD_NAMES)} Bridge on the ${rv}` : `${pick(nr, WOOD_NAMES)}ford on the ${rv}`);
+	}
+
+	// how far each square is from the road, and from the river
 	const off = new Float32Array(W * H);
 	for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) off[idx(x, y)] = nearLine(mid(x, y), road);
+	const roff = new Float32Array(W * H).fill(99);
+	if (river) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) roff[idx(x, y)] = nearLine(mid(x, y), river);
+	const bankOf = (i: number) => (roff[i] as number) - riverW / 2; // below 0 is in the water
+	// moves a point along x away from the river until it stands on dry ground this far from the middle
+	const dry = (p: Pt, need: number) => {
+		if (!river) return p;
+		let q = p;
+		for (let k = 0; k < 60 && nearLine(q, river) < need; k++) {
+			const rx = atY(river, q.y).x;
+			q = pt(Math.max(1.5, Math.min(W - 1.5, q.x + (q.x >= rx ? 0.3 : -0.3))), q.y);
+		}
+		return q;
+	};
 
 	// the order the spots go along the road, and where each one stands
 	const sr = fork(r, 'spots');
-	const kinds = shuffle(sr, ['cart', 'log', 'boulders', 'waystone', 'hollow', 'trail', 'bend'] as SpotKind[]);
-	const count = int(sr, 5, 7);
-	const picked: SpotKind[] = ['camp', ...kinds.slice(0, count - 1)];
-	// spread them across the map: each gets a slice of the road from left to right
-	// the fallen oak's crown spreads past its slice, so it is not laid next to the cart or the camp (the cart above all)
-	const apart = (o: SpotKind[], k: SpotKind) => !o.includes('log') || !o.includes(k) || Math.abs(o.indexOf('log') - o.indexOf(k)) > 1;
-	let order = shuffle(sr, picked.slice());
-	for (let t = 0; t < 60 && !(apart(order, 'cart') && (t >= 30 || apart(order, 'camp'))); t++) order = shuffle(sr, picked.slice());
-	const slot = (i: number) => 3 + ((i + 0.5 + range(sr, -0.2, 0.2)) * (W - 6)) / order.length;
-	const slots = new Map<SpotKind, number>(order.map((k, i) => [k, slot(i)]));
+	let picked: SpotKind[], order: SpotKind[];
+	const slots = new Map<SpotKind, number>();
+	if (!crossAt || !crossing) {
+		const kinds = shuffle(sr, ['cart', 'log', 'boulders', 'waystone', 'hollow', 'trail', 'bend'] as SpotKind[]);
+		const count = int(sr, 5, 7);
+		picked = ['camp', ...kinds.slice(0, count - 1)];
+		// spread them across the map: each gets a slice of the road from left to right
+		// the fallen oak's crown spreads past its slice, so it is not laid next to the cart or the camp (the cart above all)
+		const apart = (o: SpotKind[], k: SpotKind) => !o.includes('log') || !o.includes(k) || Math.abs(o.indexOf('log') - o.indexOf(k)) > 1;
+		order = shuffle(sr, picked.slice());
+		for (let t = 0; t < 60 && !(apart(order, 'cart') && (t >= 30 || apart(order, 'camp'))); t++) order = shuffle(sr, picked.slice());
+		const n = order.length;
+		const slot = (i: number) => 3 + ((i + 0.5 + range(sr, -0.2, 0.2)) * (W - 6)) / n;
+		order.forEach((k, i) => slots.set(k, slot(i)));
+	} else {
+		// the crossing is always one; the boat and the reeds stand on the banks, the rest along the road on either side
+		const pool = shuffle(sr, ['boat', 'reeds', 'cart', 'waystone', 'boulders', 'trail', 'hollow'] as SpotKind[]);
+		picked = ['camp', crossing, ...pool.slice(0, int(sr, 5, 7) - 2)];
+		const along = shuffle(sr, picked.filter((k) => k !== crossing && k !== 'boat' && k !== 'reeds'));
+		order = along;
+		const gap = riverW / 2 + 2.5, cx = crossAt.x;
+		const L1 = Math.max(0, cx - gap - 3), L2 = Math.max(0, W - 3 - cx - gap);
+		along.forEach((k, i) => {
+			const t = ((i + 0.5 + range(sr, -0.2, 0.2)) * (L1 + L2)) / along.length;
+			slots.set(k, t < L1 ? 3 + t : cx + gap + (t - L1));
+		});
+		slots.set(crossing, cx);
+	}
 	const side = new Map<SpotKind, number>(order.map((k) => [k, sr() < 0.5 ? -1 : 1]));
 	const roadAt = (k: SpotKind) => atX(road, slots.get(k) as number);
 	const offRoad = (k: SpotKind, d: number) => {
 		const p = roadAt(k);
-		return pt(p.x, Math.max(1.5, Math.min(H - 1.5, p.y + (side.get(k) as number) * d)));
+		let s = side.get(k) as number;
+		// on a river map, a spot with no room on its side of the road goes to the other side, not under the title or off the edge
+		if (isRiver && (p.y + s * d < 3.5 || p.y + s * d > H - 3.5)) side.set(k, (s = -s));
+		return pt(p.x, Math.max(1.5, Math.min(H - 1.5, p.y + s * d)));
 	};
 
 	// clearings the woods keep out of: round the camp and the boulders; the bend has trees close in instead
 	const clear: { at: Pt; r: number }[] = [];
-	const campAt = offRoad('camp', roadW / 2 + range(sr, 3.5, 5));
+	const campAt = dry(offRoad('camp', roadW / 2 + range(sr, 3.5, 5)), riverW / 2 + 3.2);
 	clear.push({ at: campAt, r: 4.2 });
-	const bouldersAt = picked.includes('boulders') ? offRoad('boulders', roadW / 2 + range(sr, 2.5, 4)) : null;
+	const bouldersAt = picked.includes('boulders') ? dry(offRoad('boulders', roadW / 2 + range(sr, 2.5, 4)), riverW / 2 + 3) : null;
 	if (bouldersAt) clear.push({ at: bouldersAt, r: 3 });
+	// the boat and the reeds on the banks, up and down the river from the crossing: the boat where there is more room
+	const bankSpots = new Map<SpotKind, Pt>();
+	if (river && crossAt) {
+		const rv = river, cy = crossAt.y;
+		const dir = cy < H / 2 ? 1 : -1;
+		const room = (d: number) => (d > 0 ? H - 1.5 - cy : cy - 1.5);
+		const boatD = range(sr, 4.5, Math.min(7.5, room(dir)));
+		const bank = sr() < 0.5 ? -1 : 1;
+		const onBank = (y: number, s: number, o: number) => {
+			const c = atY(rv, y);
+			return pt(c.x + s * (riverW / 2 + o), y);
+		};
+		if (picked.includes('boat')) bankSpots.set('boat', onBank(cy + dir * boatD, bank, -0.15));
+		if (picked.includes('reeds')) {
+			const y = room(-dir) >= 5.5 ? cy - dir * range(sr, 3.8, Math.min(7, room(-dir))) : cy + dir * Math.min(room(dir), boatD + 3);
+			bankSpots.set('reeds', onBank(y, -bank, 0.5));
+		}
+		for (const p of bankSpots.values()) clear.push({ at: p, r: 2.6 });
+	}
 	const bendAt = picked.includes('bend') ? roadAt('bend') : null;
 	// the fallen oak's crown needs open ground on its side of the road, or the canopy hides it
 	if (picked.includes('log')) clear.push({ at: offRoad('log', roadW / 2 + 2.6), r: 4.2 });
@@ -282,6 +439,7 @@ export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 			const near = (off[i] as number) - roadW / 2;
 			v += Math.max(0, 1 - near / 6) * -0.16 + Math.min(near, 8) * 0.012;
 			for (const c of clear) v -= Math.max(0, 1 - dist(q, c.at) / c.r) * 0.6;
+			if (river) v += Math.max(0, 1 - bankOf(i) / 5) * -0.18;
 			if (bendAt && Math.abs(q.x - bendAt.x) < 4) v += 0.4 * (1 - Math.abs(q.x - bendAt.x) / 4);
 			wood[i] = v;
 		}
@@ -291,6 +449,8 @@ export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 			const near = (off[i] as number) - roadW / 2;
 			const atBend = !!bendAt && Math.abs(x + 0.5 - bendAt.x) < 3.2;
 			if (near < 0) cells[i] = ROAD;
+			else if (bankOf(i) < 0) cells[i] = WATER;
+			else if (bankOf(i) < 1) cells[i] = GRASS; // the bank
 			else if (near < (atBend ? 0.4 : 1.2)) cells[i] = GRASS; // the verge, all but gone at the bend
 			else if ((wood[i] as number) > cover) cells[i] = TREE;
 			// at the bend the trees come right to the verge on both sides
@@ -303,7 +463,7 @@ export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 		for (let y = 0; y < H; y++)
 			for (let x = 0; x < W; x++) {
 				const i = idx(x, y), c = cells[i];
-				if (c === ROAD) continue;
+				if (c === ROAD || c === WATER) continue;
 				let n = 0;
 				for (let dy = -1; dy <= 1; dy++)
 					for (let dx = -1; dx <= 1; dx++) {
@@ -314,7 +474,7 @@ export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 						else if (cells[idx(xx, yy)] === TREE) n++;
 					}
 				if (c === TREE && n < 3) next[i] = BRUSH;
-				else if (c !== TREE && n >= 6 && (off[i] as number) - roadW / 2 > (bendAt && Math.abs(x + 0.5 - bendAt.x) < 3.2 ? 0.4 : 1.2)) next[i] = TREE;
+				else if (c !== TREE && n >= 6 && bankOf(i) >= 1 && (off[i] as number) - roadW / 2 > (bendAt && Math.abs(x + 0.5 - bendAt.x) < 3.2 ? 0.4 : 1.2)) next[i] = TREE;
 			}
 		cells.set(next);
 	}
@@ -324,17 +484,23 @@ export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 	if (picked.includes('trail')) {
 		const tr = fork(r, 'trail');
 		const s = roadAt('trail'), dir = side.get('trail') as number;
-		const end = pt(s.x + range(tr, -6, 6), dir < 0 ? -1 : H + 1);
+		let end = pt(s.x + range(tr, -6, 6), dir < 0 ? -1 : H + 1);
+		// by a river the trail keeps to its own bank
+		if (river && crossAt) {
+			const rx = atY(river, Math.max(0, Math.min(H, end.y))).x, lim = riverW / 2 + 2.5;
+			end = pt(Math.max(1, Math.min(W - 1, s.x > crossAt.x ? Math.max(end.x, rx + lim) : Math.min(end.x, rx - lim))), end.y);
+		}
 		const pts: Pt[] = [];
 		for (let k = 0; k <= 8; k++) {
 			const t = k / 8;
-			pts.push(pt(s.x + (end.x - s.x) * t + (k && k < 8 ? range(tr, -1.2, 1.2) : 0), s.y + (end.y - s.y) * t));
+			const q = pt(s.x + (end.x - s.x) * t + (k && k < 8 ? range(tr, -1.2, 1.2) : 0), s.y + (end.y - s.y) * t);
+			pts.push(k ? dry(q, riverW / 2 + 1.5) : q);
 		}
 		trail = chaikin(pts, 2);
 		for (let y = 0; y < H; y++)
 			for (let x = 0; x < W; x++) {
 				const i = idx(x, y);
-				if (cells[i] !== ROAD && nearLine(mid(x, y), trail) < 0.75) cells[i] = TRAIL;
+				if (cells[i] !== ROAD && cells[i] !== WATER && nearLine(mid(x, y), trail) < 0.75) cells[i] = TRAIL;
 			}
 	}
 
@@ -368,7 +534,7 @@ export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 	spotAt.set('camp', campAt);
 
 	if (picked.includes('cart')) {
-		const p = offRoad('cart', roadW / 2 - 0.2);
+		const p = dry(offRoad('cart', roadW / 2 - 0.2), riverW / 2 + 1.8);
 		const a = roadDir(p.x) + range(fr, 0.4, 0.9) * (fr() < 0.5 ? -1 : 1);
 		features.push({ kind: 'cart', at: p, hl: 1.4, hw: 0.75, angle: a });
 		spotAt.set('cart', p);
@@ -409,7 +575,7 @@ export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 		spotAt.set('boulders', bouldersAt);
 	}
 	if (picked.includes('waystone')) {
-		const p = offRoad('waystone', roadW / 2 + 0.6);
+		const p = dry(offRoad('waystone', roadW / 2 + 0.6), riverW / 2 + 1.2);
 		features.push({ kind: 'waystone', at: p, hl: 0.3, hw: 0.22, angle: roadDir(p.x) });
 		spotAt.set('waystone', p);
 	}
@@ -427,6 +593,37 @@ export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 	}
 	if (trail) spotAt.set('trail', trail[Math.min(trail.length - 1, 6)] as Pt);
 	if (bendAt) spotAt.set('bend', bendAt);
+	if (crossAt && crossing) spotAt.set(crossing, crossAt);
+	const boatAt = bankSpots.get('boat');
+	if (boatAt && river) {
+		// pulled up on the bank, its bow on the mud, lying along the flow and turned a little toward the land
+		const a = atY(river, boatAt.y + 0.5), b = atY(river, boatAt.y - 0.5);
+		const toLand = boatAt.x > atY(river, boatAt.y).x ? 1 : -1;
+		features.push({ kind: 'boat', at: boatAt, hl: 0.95, hw: 0.4, angle: Math.atan2(a.y - b.y, a.x - b.x) - toLand * range(fr, 0.25, 0.5) });
+		spotAt.set('boat', boatAt);
+	}
+	// reeds: clumps here and there along both banks, and a thick bed at its spot
+	const reeds: Outdoor['reeds'] = [];
+	if (river) {
+		const rd = fork(r, 'reeds');
+		const runs = makeNoise(fork(rd, 'runs'));
+		for (let y = -0.5; y < H + 0.5; y += 0.3) {
+			const c = atY(river, y);
+			for (const s of [-1, 1]) if (runs(y * 0.22, s * 4.4 + 9) > 0.6 && rd() < 0.75) reeds.push({ x: c.x + s * (riverW / 2 + range(rd, -0.25, 0.3)), y: y + range(rd, -0.15, 0.15), r: range(rd, 0.28, 0.45) });
+		}
+		const bed = bankSpots.get('reeds');
+		if (bed) {
+			for (let k = 0; k < 34; k++) {
+				const a = rd() * Math.PI * 2, d = Math.sqrt(rd());
+				reeds.push({ x: bed.x + Math.cos(a) * d * 1.1, y: bed.y + Math.sin(a) * d * 1.8, r: range(rd, 0.3, 0.5) });
+			}
+			spotAt.set('reeds', bed);
+		}
+		for (let i = reeds.length - 1; i >= 0; i--) {
+			const q = reeds[i] as Outdoor['reeds'][number];
+			if (nearLine(pt(q.x, q.y), road) < roadW / 2 + 0.7 || (boatAt && dist(pt(q.x, q.y), boatAt) < 1.4)) reeds.splice(i, 1);
+		}
+	}
 
 	// trees: crowns on the wood squares, thicker inside, a few loners in the open
 	const tr = fork(r, 'trees');
@@ -444,10 +641,11 @@ export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 			}
 		}
 	// keep the crowns off the camp and the boulders, which stand in the open
-	const open = [{ at: campAt, r: 2.6 }, ...(bouldersAt ? [{ at: bouldersAt, r: 2.6 }] : [])];
+	const open = [{ at: campAt, r: 2.6 }, ...(bouldersAt ? [{ at: bouldersAt, r: 2.6 }] : []), ...[...bankSpots.values()].map((at) => ({ at, r: 1.8 }))];
 	for (let i = trees.length - 1; i >= 0; i--) {
 		const t = trees[i] as Outdoor['trees'][number];
 		if (open.some((c) => dist(pt(t.x, t.y), c.at) < c.r + t.r * 0.9)) trees.splice(i, 1);
+		else if (river && nearLine(pt(t.x, t.y), river) < riverW / 2 + 0.6) trees.splice(i, 1);
 	}
 	for (let i = brush.length - 1; i >= 0; i--) {
 		const t = brush[i] as Outdoor['brush'][number];
@@ -457,6 +655,12 @@ export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 	if (hollow) trees.push({ x: hollow.x, y: hollow.y, r: 1.35 });
 	// big trees first, so the small ones sit on top and the canopy has depth
 	trees.sort((a, b) => b.r - a.r);
+
+	// reeds are hard going, like brush (marked now, so the brush clumps aren't drawn on them)
+	for (const q of reeds) {
+		const x = Math.floor(q.x), y = Math.floor(q.y);
+		if (x >= 0 && y >= 0 && x < W && y < H && cells[idx(x, y)] === GRASS) cells[idx(x, y)] = BRUSH;
+	}
 
 	const tx = fork(r, 'text');
 	const spots: Spot[] = picked
@@ -468,7 +672,7 @@ export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 			return { n: i + 1, kind: s.k, name: pick(tx, t.names), label: t.label, line: pick(tx, t.lines), hook: pick(tx, t.hooks), at: s.at };
 		});
 
-	return { opts, name, w: W, h: H, cells, road, roadW, trail, trees, brush, features, spots };
+	return { opts, name, w: W, h: H, cells, road, roadW, trail, trees, brush, features, spots, river, riverW, crossing, crossAt, reeds };
 }
 
 // ---- drawing ----
@@ -499,6 +703,13 @@ export interface OutdoorPalette {
 	label: string;
 	badge: string;
 	badgeInk: string;
+	water: string;
+	waterDeep: string;
+	waterLight: string;
+	waterEdge: string;
+	bank: string;
+	reed: string;
+	reedDark: string;
 }
 
 export const OUT_LIGHT: OutdoorPalette = {
@@ -527,6 +738,13 @@ export const OUT_LIGHT: OutdoorPalette = {
 	label: LIGHT.label,
 	badge: LIGHT.badge,
 	badgeInk: LIGHT.badgeInk,
+	water: '#6f9fb0',
+	waterDeep: '#4a7d96',
+	waterLight: '#e4f1f2',
+	waterEdge: '#55603a',
+	bank: '#a39a6a',
+	reed: '#9aa85a',
+	reedDark: '#5f6e33',
 };
 
 export const OUT_DARK: OutdoorPalette = {
@@ -554,6 +772,13 @@ export const OUT_DARK: OutdoorPalette = {
 	label: DARK.label,
 	badge: DARK.badge,
 	badgeInk: DARK.badgeInk,
+	water: '#2f5263',
+	waterDeep: '#203d4d',
+	waterLight: '#8fb2bd',
+	waterEdge: '#222a18',
+	bank: '#55503a',
+	reed: '#56642f',
+	reedDark: '#343f1e',
 };
 
 export interface OutdoorPaint {
@@ -772,6 +997,231 @@ function drawLog(ft: Feature, P: OutdoorPalette, r: Rng): Node[] {
 	return out;
 }
 
+/** The normal of a line at each point, pointing left of the way it runs (for a river running down, toward +x is -n). */
+function normals(c: Pt[]): Pt[] {
+	return c.map((_, i) => {
+		const a = c[Math.max(0, i - 1)] as Pt, b = c[Math.min(c.length - 1, i + 1)] as Pt;
+		const d = sub(b, a), l = Math.hypot(d.x, d.y) || 1;
+		return pt(-d.y / l, d.x / l);
+	});
+}
+
+/** A band along a line, its half width on each side given point by point: a closed path. */
+function ribbon(c: Pt[], half: (i: number, side: number) => number): string {
+	const n = normals(c), L: Pt[] = [], R: Pt[] = [];
+	c.forEach((q, i) => {
+		const m = n[i] as Pt;
+		L.push(pt(q.x + m.x * half(i, 1), q.y + m.y * half(i, 1)));
+		R.push(pt(q.x - m.x * half(i, -1), q.y - m.y * half(i, -1)));
+	});
+	return `M${[...L, ...R.reverse()].map((q) => `${f(q.x * SQ)} ${f(q.y * SQ)}`).join('L')}Z`;
+}
+
+/** A line moved sideways by k squares. */
+function offsetLine(c: Pt[], k: (i: number) => number): Pt[] {
+	const n = normals(c);
+	return c.map((q, i) => pt(q.x + (n[i] as Pt).x * k(i), q.y + (n[i] as Pt).y * k(i)));
+}
+
+/** The river: a soft grassy margin, a mud bank, a dark lip, the water paler at the sides and deeper down the
+ *  middle, long streaks along the flow, glints, and rocks with foam on their upstream side. */
+function drawRiver(O: Outdoor, P: OutdoorPalette, r: Rng): Node[] {
+	const c = O.river as Pt[], hw = O.riverW / 2;
+	const wob = makeNoise(fork(r, 'banks'));
+	const edge = (i: number, s: number) => hw + (wob(i * 0.07, s * 3.3) - 0.5) * 0.6;
+	const out: Node[] = [];
+	out.push(el('path', { d: ribbon(c, (i, s) => edge(i, s) + 1.0 + (wob(i * 0.11, s * 7.1) - 0.5) * 0.7), fill: P.verge, opacity: 0.55 }));
+	out.push(el('path', { d: ribbon(c, (i, s) => edge(i, s) + 0.45 + (wob(i * 0.15, s * 5.9) - 0.5) * 0.45), fill: P.bank }));
+	// pebbles and wet patches on the mud
+	const mud: Node[] = [];
+	for (let k = 0; k < c.length * 0.5; k++) {
+		const i = Math.floor(r() * c.length), s = r() < 0.5 ? -1 : 1, q = c[i] as Pt, m = normals(c.slice(Math.max(0, i - 1), i + 2))[1] ?? pt(1, 0);
+		const d = edge(i, s) + range(r, 0.05, 0.45);
+		mud.push(el('ellipse', { cx: f((q.x + m.x * d * s) * SQ), cy: f((q.y + m.y * d * s) * SQ), rx: f(range(r, 1.5, 3.2)), ry: f(range(r, 1.2, 2.4)), fill: P.roadEdge, opacity: 0.5 }));
+	}
+	out.push(g({}, mud));
+	out.push(el('path', { d: ribbon(c, (i, s) => edge(i, s) + 0.1), fill: P.waterEdge, opacity: 0.85 }));
+	out.push(el('path', { d: ribbon(c, edge), fill: P.water }));
+	out.push(el('path', { d: ribbon(c, (i, s) => edge(i, s) * 0.62 + (wob(i * 0.05, s * 9.7) - 0.5) * 0.5), fill: P.waterDeep, opacity: 0.45 }));
+	out.push(el('path', { d: ribbon(c, (i, s) => edge(i, s) * 0.32 + (wob(i * 0.06, s * 11.3) - 0.5) * 0.4), fill: P.waterDeep, opacity: 0.45 }));
+	// a pale line of shallows just inside each edge
+	for (const s of [-1, 1])
+		out.push(el('path', { d: line(offsetLine(c, (i) => s * (edge(i, -s) - 0.18))), fill: 'none', stroke: P.waterLight, 'stroke-width': 2, opacity: 0.35, 'stroke-linejoin': 'round' }));
+	// streaks along the flow
+	const streaks: Node[] = [];
+	for (let k = 0; k < 9; k++) {
+		const u = range(r, -0.75, 0.75);
+		const a = Math.floor(r() * (c.length - 30)), b = a + int(r, 18, 34);
+		const seg = offsetLine(c, (i) => u * edge(i, u < 0 ? 1 : -1)).slice(a, b);
+		streaks.push(el('path', { d: line(seg), fill: 'none', stroke: P.waterLight, 'stroke-width': f(range(r, 1.2, 2.2)), 'stroke-linecap': 'round', 'stroke-dasharray': `${f(range(r, 14, 34))} ${f(range(r, 18, 40))}`, opacity: f(range(r, 0.3, 0.55)) }));
+	}
+	out.push(g({}, streaks));
+	// rocks in the stream, foam on the upstream side, and a wake below
+	const rocks: Node[] = [];
+	const nRocks = int(r, 5, 9);
+	for (let k = 0, tries = 0; k < nRocks && tries < 80; tries++) {
+		const i = Math.floor(r() * c.length), q = c[i] as Pt, u = range(r, -0.8, 0.8);
+		const p = offsetLine([c[Math.max(0, i - 1)] as Pt, q, c[Math.min(c.length - 1, i + 1)] as Pt], () => u * hw)[1] as Pt;
+		if (p.y < 0.5 || p.y > O.h - 0.5 || nearLine(p, O.road) < O.roadW / 2 + 1.4) continue;
+		k++;
+		const x = p.x * SQ, y = p.y * SQ, rx = range(r, 4, 9), ry = rx * range(r, 0.6, 0.85);
+		rocks.push(el('path', { d: `M${f(x - rx * 0.7)} ${f(y + ry)}Q${f(x)} ${f(y + ry * 3.2)} ${f(x + rx * 0.7)} ${f(y + ry)}`, fill: 'none', stroke: P.waterLight, 'stroke-width': 1.3, opacity: 0.45 }));
+		rocks.push(el('ellipse', { cx: f(x), cy: f(y), rx: f(rx), ry: f(ry), fill: P.rock, stroke: P.rockInk, 'stroke-width': 1.2 }));
+		rocks.push(el('ellipse', { cx: f(x - rx * 0.25), cy: f(y - ry * 0.3), rx: f(rx * 0.45), ry: f(ry * 0.35), fill: P.rockLight, opacity: 0.6 }));
+		rocks.push(el('path', { d: `M${f(x - rx - 2)} ${f(y)}Q${f(x)} ${f(y - ry - 7)} ${f(x + rx + 2)} ${f(y)}`, fill: 'none', stroke: P.waterLight, 'stroke-width': 2.2, 'stroke-linecap': 'round', opacity: 0.8 }));
+	}
+	out.push(g({}, rocks));
+	return out;
+}
+
+/** Reeds on the banks: a dark clump, blades fanning out, and a few brown heads. */
+function drawReeds(list: Outdoor['reeds'], P: OutdoorPalette, r: Rng): Node[] {
+	if (!list.length) return [];
+	// the wind lays them all one way, more or less, so a bed reads as one stand and not a scatter of stars
+	const lean = range(r, 0, Math.PI * 2), sway = makeNoise(fork(r, 'sway'));
+	const dark: string[] = [], light: string[] = [], heads: string[] = [];
+	for (const q of list) {
+		const x = q.x * SQ, y = q.y * SQ, n = int(r, 9, 14);
+		const a0 = lean + (sway(q.x * 0.3, q.y * 0.3) - 0.5) * 1.6;
+		for (let k = 0; k < n; k++) {
+			const bx = x + range(r, -0.5, 0.5) * q.r * SQ, by = y + range(r, -0.5, 0.5) * q.r * SQ;
+			const a = a0 + range(r, -0.7, 0.7), l = q.r * SQ * range(r, 0.8, 1.6), bend = range(r, -0.35, 0.35);
+			const d = `M${f(bx)} ${f(by)}Q${f(bx + Math.cos(a + bend) * l * 0.55)} ${f(by + Math.sin(a + bend) * l * 0.55)} ${f(bx + Math.cos(a) * l)} ${f(by + Math.sin(a) * l)}`;
+			(k % 3 ? light : dark).push(d);
+			if (k === 0 && r() < 0.35) heads.push(`M${f(bx + Math.cos(a) * l * 0.7)} ${f(by + Math.sin(a) * l * 0.7)}L${f(bx + Math.cos(a) * l * 0.95)} ${f(by + Math.sin(a) * l * 0.95)}`);
+		}
+	}
+	const ink = { fill: 'none', 'stroke-linecap': 'round' };
+	return [
+		dots(list, P.shadow, 1.2, 0.2, 0.25, 0.7),
+		dots(list, P.reedDark, 1.0, 0, 0, 0.9),
+		el('path', { ...ink, d: dark.join(''), stroke: P.reedDark, 'stroke-width': 1.8 }),
+		el('path', { ...ink, d: light.join(''), stroke: P.reed, 'stroke-width': 1.3 }),
+		el('path', { ...ink, d: heads.join(''), stroke: '#5a3d22', 'stroke-width': 3.2 }),
+	];
+}
+
+/** Where the road meets the water, from the crossing out each way along the road: how far until dry ground. */
+function span(O: Outdoor): { a: number; b: number; angle: number } {
+	const c = O.crossAt as Pt, rv = O.river as Pt[];
+	const p0 = atX(O.road, c.x - 0.5), p1 = atX(O.road, c.x + 0.5);
+	const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+	const go = (s: number) => {
+		let t = 0;
+		while (t < 8 && nearLine(pt(c.x + Math.cos(angle) * t * s, c.y + Math.sin(angle) * t * s), rv) < O.riverW / 2 + 0.35) t += 0.1;
+		return t;
+	};
+	return { a: go(-1), b: go(1), angle };
+}
+
+/** A timber bridge on stone piers, along the road: its shadow on the water, planks with one new one, rails and posts. */
+function drawBridge(O: Outdoor, P: OutdoorPalette, r: Rng): Node[] {
+	const { a, b, angle } = span(O);
+	const c = O.crossAt as Pt;
+	const mid = (b - a) / 2;
+	const cx = (c.x + Math.cos(angle) * mid) * SQ, cy = (c.y + Math.sin(angle) * mid) * SQ;
+	const L = ((a + b) / 2 + 0.7) * SQ, Wd = Math.min(O.roadW / 2, 1.1) * SQ;
+	const rot = `rotate(${f((angle * 180) / Math.PI)} ${f(cx)} ${f(cy)})`;
+	const kids: Node[] = [];
+	kids.push(el('rect', { x: f(cx - L + 6), y: f(cy - Wd + 10), width: f(L * 2), height: f(Wd * 2), fill: P.shadow }));
+	// piers: stone footings showing past the deck, with foam on the upstream side
+	const piers = [-0.45, 0, 0.45].map((k) => k * ((a + b) / 2) * SQ);
+	for (const px of piers) {
+		kids.push(el('path', { d: `M${f(cx + px - 9)} ${f(cy - Wd - 9)}q9 -9 18 0`, fill: 'none', stroke: P.waterLight, 'stroke-width': 2.5, 'stroke-linecap': 'round', opacity: 0.8 }));
+		kids.push(el('rect', { x: f(cx + px - 8), y: f(cy - Wd - 7), width: 16, height: f(Wd * 2 + 14), rx: 5, fill: P.rock, stroke: P.rockInk, 'stroke-width': 1.5 }));
+	}
+	// the deck and its planks, across the way
+	kids.push(el('rect', { x: f(cx - L), y: f(cy - Wd), width: f(L * 2), height: f(Wd * 2), fill: P.wood, stroke: P.woodDark, 'stroke-width': 2.5 }));
+	const planks: string[] = [], step = 10;
+	const fresh = Math.floor(range(r, 0.35, 0.65) * ((2 * L) / step));
+	for (let k = 1, x = cx - L + step; x < cx + L - 2; k++, x += step) {
+		planks.push(`M${f(x)} ${f(cy - Wd)}V${f(cy + Wd)}`);
+		if (k === fresh) kids.push(el('rect', { x: f(x), y: f(cy - Wd + 1), width: step, height: f(Wd * 2 - 2), fill: '#d2b07c' }));
+		else if (r() < 0.25) kids.push(el('rect', { x: f(x), y: f(cy - Wd + 1), width: step, height: f(Wd * 2 - 2), fill: r() < 0.5 ? '#9c7550' : '#7a5838', opacity: 0.7 }));
+	}
+	kids.push(el('path', { d: planks.join(''), stroke: P.woodDark, 'stroke-width': 1.3, opacity: 0.75 }));
+	// nail heads at the joists
+	const nails: string[] = [];
+	for (let x = cx - L + step / 2; x < cx + L; x += step) for (const s of [-0.55, 0.55]) nails.push(`M${f(x)} ${f(cy + s * Wd)}h0.1`);
+	kids.push(el('path', { d: nails.join(''), stroke: P.woodDark, 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0.6 }));
+	// rails along both sides, standing a little outside the deck on posts, and casting a shadow across it
+	for (const s of [-1, 1]) {
+		const y = cy + s * (Wd + 2);
+		kids.push(el('path', { d: `M${f(cx - L + 6)} ${f(y + 7)}H${f(cx + L - 6)}`, stroke: P.shadow, 'stroke-width': 6 }));
+		const posts: Node[] = [];
+		const n = Math.max(2, Math.round((2 * L - 12) / (SQ * 0.8)));
+		for (let k = 0; k <= n; k++) {
+			const px = cx - L + 6 + (k * (2 * L - 12)) / n;
+			posts.push(el('rect', { x: f(px - 5), y: f(y - 5), width: 10, height: 10, rx: 1.5, fill: P.woodDark }));
+		}
+		kids.push(g({}, posts));
+		kids.push(el('path', { d: `M${f(cx - L + 6)} ${f(y)}H${f(cx + L - 6)}`, stroke: P.woodDark, 'stroke-width': 8, 'stroke-linecap': 'round' }));
+		kids.push(el('path', { d: `M${f(cx - L + 6)} ${f(y - 1)}H${f(cx + L - 6)}`, stroke: '#b48c5f', 'stroke-width': 3.5, 'stroke-linecap': 'round' }));
+	}
+	// stone footings at each end where it meets the bank
+	for (const e of [-1, 1]) {
+		const blocks: Node[] = [];
+		for (let k = 0; k < 4; k++) {
+			const by = cy - Wd - 6 + (k * (2 * Wd + 12)) / 4;
+			blocks.push(el('rect', { x: f(cx + e * L - (e > 0 ? 0 : 12)), y: f(by + 1), width: 12, height: f((2 * Wd + 12) / 4 - 2), rx: 2, fill: P.rockLight, stroke: P.rockInk, 'stroke-width': 1.2 }));
+		}
+		kids.push(g({}, blocks));
+	}
+	return [g({ transform: rot }, kids)];
+}
+
+/** A ford: the river running over the road (drawn through a mask the shape of the road), stepping stones along the
+ *  upstream edge, and foam where the water spills off the downstream side. */
+function drawFord(O: Outdoor, P: OutdoorPalette, r: Rng, maskId: string): Node[] {
+	const c = O.river as Pt[], hw = O.riverW / 2;
+	const out: Node[] = [];
+	out.push(g({ mask: `url(#${maskId})` }, [
+		el('path', { d: ribbon(c, () => hw + 0.45), fill: P.bank, opacity: 0.45 }),
+		el('path', { d: ribbon(c, () => hw - 0.1), fill: P.water, opacity: 0.45 }),
+		el('path', { d: ribbon(c, () => hw * 0.85), fill: P.water, opacity: 0.35 }),
+		el('path', { d: ribbon(c, () => hw * 0.45), fill: P.waterDeep, opacity: 0.25 }),
+		...[-0.5, -0.15, 0.2, 0.55].map((u) => el('path', { d: line(offsetLine(c, () => u * hw)), fill: 'none', stroke: P.waterLight, 'stroke-width': 1.4, 'stroke-dasharray': '16 22', opacity: 0.45 })),
+	]));
+	const { a, b, angle } = span(O);
+	const x0 = O.crossAt as Pt, n = pt(-Math.sin(angle), Math.cos(angle)); // n points downstream
+	const stones: Node[] = [], foam: string[] = [];
+	for (let t = -a + 0.35; t < b - 0.3; t += range(r, 0.62, 0.78)) {
+		const p = pt(x0.x + Math.cos(angle) * t, x0.y + Math.sin(angle) * t);
+		const q = add(p, pt(-n.x * O.roadW * 0.3, -n.y * O.roadW * 0.3));
+		const x = q.x * SQ, y = q.y * SQ, rx = range(r, 7, 9.5), ry = rx * range(r, 0.7, 0.85);
+		stones.push(el('ellipse', { cx: f(x + 2), cy: f(y + 3), rx: f(rx), ry: f(ry), fill: P.shadow }));
+		stones.push(el('ellipse', { cx: f(x), cy: f(y), rx: f(rx), ry: f(ry), fill: P.rockLight, stroke: P.rockInk, 'stroke-width': 1.4, transform: `rotate(${f(range(r, -30, 30))} ${f(x)} ${f(y)})` }));
+		stones.push(el('path', { d: `M${f(x - rx - 2)} ${f(y - 1)}Q${f(x)} ${f(y - ry - 6)} ${f(x + rx + 2)} ${f(y - 1)}`, fill: 'none', stroke: P.waterLight, 'stroke-width': 1.8, opacity: 0.75 }));
+	}
+	for (let t = -a + 0.1; t < b - 0.1; t += 0.22) {
+		const p = pt(x0.x + Math.cos(angle) * t, x0.y + Math.sin(angle) * t);
+		const q = add(p, pt(n.x * (O.roadW / 2 + range(r, -0.1, 0.25)), n.y * (O.roadW / 2 + range(r, -0.1, 0.25))));
+		const x = q.x * SQ, y = q.y * SQ, l = range(r, 4, 8);
+		foam.push(`M${f(x - l)} ${f(y)}q${f(l / 2)} ${f(-3)} ${f(l)} 0t${f(l)} 0`);
+	}
+	out.push(el('path', { d: foam.join(''), fill: 'none', stroke: P.waterLight, 'stroke-width': 1.8, 'stroke-linecap': 'round', opacity: 0.8 }));
+	out.push(g({}, stones));
+	return out;
+}
+
+/** A rowboat drawn along x, then turned: the hull, the inside, two seats, the oars, and a little water in the bottom. */
+function drawBoat(ft: Feature, P: OutdoorPalette): Node[] {
+	const cx = ft.at.x * SQ, cy = ft.at.y * SQ, L = ft.hl * SQ, Wd = ft.hw * SQ;
+	const rot = `rotate(${f((ft.angle * 180) / Math.PI)} ${f(cx)} ${f(cy)})`;
+	const hull = (k: number) => `M${f(cx + L * k)} ${f(cy)}Q${f(cx + L * 0.25 * k)} ${f(cy - Wd * 1.45 * k)} ${f(cx - L * k)} ${f(cy - Wd * 0.62 * k)}L${f(cx - L * k)} ${f(cy + Wd * 0.62 * k)}Q${f(cx + L * 0.25 * k)} ${f(cy + Wd * 1.45 * k)} ${f(cx + L * k)} ${f(cy)}Z`;
+	return [
+		el('path', { d: hull(1), fill: P.shadow, transform: `translate(5 7) ${rot}` }),
+		g({ transform: rot }, [
+			el('path', { d: hull(1), fill: P.wood, stroke: P.woodDark, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }),
+			el('path', { d: hull(0.8), fill: '#5e4128', stroke: P.woodDark, 'stroke-width': 1 }),
+			el('ellipse', { cx: f(cx - L * 0.35), cy: f(cy), rx: f(L * 0.3), ry: f(Wd * 0.3), fill: P.water, opacity: 0.6 }),
+			el('path', { d: `M${f(cx + L * 0.25)} ${f(cy - Wd * 0.85)}V${f(cy + Wd * 0.85)}M${f(cx - L * 0.4)} ${f(cy - Wd * 0.7)}V${f(cy + Wd * 0.7)}`, stroke: P.wood, 'stroke-width': 6 }),
+			el('path', { d: `M${f(cx - L * 0.75)} ${f(cy - Wd * 0.25)}L${f(cx + L * 0.7)} ${f(cy - Wd * 0.05)}M${f(cx - L * 0.7)} ${f(cy + Wd * 0.3)}L${f(cx + L * 0.65)} ${f(cy + Wd * 0.12)}`, stroke: '#c49a62', 'stroke-width': 3, 'stroke-linecap': 'round' }),
+			el('circle', { cx: f(cx + L * 0.55), cy: f(cy + Wd * 0.05), r: 4, fill: 'none', stroke: '#c9b48a', 'stroke-width': 1.6 }),
+		]),
+	];
+}
+
 export function renderOutdoor(O: Outdoor, o: OutdoorRenderOptions = {}): Node {
 	const P = o.palette ?? OUT_LIGHT;
 	const r = makeRng(`${O.opts.seed}:outdoor-paint`);
@@ -786,7 +1236,7 @@ export function renderOutdoor(O: Outdoor, o: OutdoorRenderOptions = {}): Node {
 	};
 	const op = (x: number) => Math.round(x * (o.paint?.strength ?? 0) * 100) / 100;
 	const fills = o.paint ? { grass: tex('grass', o.paint.grass, 6), dirt: tex('dirt', o.paint.dirt, 4), rock: tex('rock', o.paint.rock, 3) } : null;
-	if (fills) kids.push(el('defs', {}, pats));
+	const defsAt = kids.length;
 
 	// the ground: grass, a little patchy
 	kids.push(el('rect', { x: 0, y: 0, width: PW, height: PH, fill: P.ground }));
@@ -807,6 +1257,7 @@ export function renderOutdoor(O: Outdoor, o: OutdoorRenderOptions = {}): Node {
 	}
 	kids.push(el('path', { d: tufts.join(''), fill: 'none', stroke: P.ground2, 'stroke-width': 1.3, 'stroke-linecap': 'round', opacity: 0.9 }));
 
+	const wr = O.river ? fork(r, 'river') : r;
 	// the trail goes under the road, so the road's edge runs clean across where it starts
 	if (O.trail) kids.push(...drawTrail(O.trail, P, fork(r, 'trail'), fills?.dirt, op(0.5)));
 
@@ -814,6 +1265,9 @@ export function renderOutdoor(O: Outdoor, o: OutdoorRenderOptions = {}): Node {
 	const roadD = line(O.road);
 	const rd = { d: roadD, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
 	kids.push(el('path', { ...rd, stroke: P.verge, 'stroke-width': f((O.roadW + 1.4) * SQ), opacity: 0.6 }));
+	// a ford's river goes over the road's verge but under the road (the water over the road is drawn after); a
+	// bridge's river goes over the road
+	if (O.river && O.crossing === 'ford') kids.push(...drawRiver(O, P, wr));
 	kids.push(el('path', { ...rd, stroke: P.roadEdge, 'stroke-width': f((O.roadW + 0.25) * SQ) }));
 	kids.push(el('path', { ...rd, stroke: P.road, 'stroke-width': f(O.roadW * SQ) }));
 	if (fills) kids.push(el('path', { ...rd, stroke: fills.dirt, 'stroke-width': f(O.roadW * SQ), opacity: op(0.5) }));
@@ -833,10 +1287,19 @@ export function renderOutdoor(O: Outdoor, o: OutdoorRenderOptions = {}): Node {
 		pebbles.push(el('ellipse', { cx: f(p.x * SQ), cy: f(p.y * SQ), rx: f(range(r, 1.5, 3.5)), ry: f(range(r, 1.2, 2.5)), fill: P.roadEdge, opacity: 0.55 }));
 	}
 	kids.push(g({}, pebbles));
+	if (O.river && O.crossing === 'ford') {
+		const mid = `${id}-ford`;
+		pats.push(el('mask', { id: mid, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: PW, height: PH }, [el('rect', { x: 0, y: 0, width: PW, height: PH, fill: 'black' }), el('path', { ...rd, stroke: 'white', 'stroke-width': f((O.roadW + 1.0) * SQ), opacity: 0.35 }), el('path', { ...rd, stroke: 'white', 'stroke-width': f((O.roadW + 0.5) * SQ), opacity: 0.6 }), el('path', { ...rd, stroke: 'white', 'stroke-width': f((O.roadW + 0.2) * SQ) })]));
+		kids.push(...drawFord(O, P, wr, mid));
+	} else if (O.river) {
+		kids.push(...drawRiver(O, P, wr));
+		kids.push(...drawBridge(O, P, wr));
+	}
 
 	// brush: low clumps
 	kids.push(dots(O.brush, P.brushDark, 2.3, 0.12, 0.15));
 	kids.push(dots(O.brush, P.brush, 1.8, 0, 0));
+	if (O.reeds.length) kids.push(...drawReeds(O.reeds, P, fork(r, 'reeds')));
 
 	// things on the ground
 	const fr = fork(r, 'features');
@@ -893,6 +1356,8 @@ export function renderOutdoor(O: Outdoor, o: OutdoorRenderOptions = {}): Node {
 				const bx = cx + Math.cos(a) * d, by = cy + Math.sin(a) * d;
 				under.push(el('rect', { x: f(bx - 9), y: f(by - 18), width: 18, height: 36, rx: 6, fill: pick(fr, ['#7a5c4a', '#5f6b4f', '#7b6f5a']), stroke: P.woodDark, 'stroke-width': 1.2, transform: `rotate(${f((a * 180) / Math.PI + 90)} ${f(bx)} ${f(by)})` }));
 			}
+		} else if (ft.kind === 'boat') {
+			under.push(...drawBoat(ft, P));
 		} else if (ft.kind === 'waystone') {
 			over.push(el('rect', { x: f(cx - L + 4), y: f(cy - Wd + 5), width: f(L * 2), height: f(Wd * 2), rx: 3, fill: P.shadow, transform: rot }));
 			over.push(el('rect', { x: f(cx - L), y: f(cy - Wd), width: f(L * 2), height: f(Wd * 2), rx: 3, fill: P.rockLight, stroke: P.rockInk, 'stroke-width': 2, transform: rot }));
@@ -922,7 +1387,7 @@ export function renderOutdoor(O: Outdoor, o: OutdoorRenderOptions = {}): Node {
 				{ 'font-family': 'Georgia, serif', 'font-size': 17, 'text-anchor': 'middle', 'font-weight': 'bold' },
 				O.spots.map((s) => {
 					// beside the thing it marks rather than on it
-					const up = s.kind === 'cart' || s.kind === 'camp' || s.kind === 'waystone' || s.kind === 'boulders' ? (s.kind === 'boulders' ? 2.2 : 1.3) : 0;
+					const up = s.kind === 'cart' || s.kind === 'camp' || s.kind === 'waystone' || s.kind === 'boulders' || s.kind === 'boat' || s.kind === 'reeds' ? (s.kind === 'boulders' ? 2.2 : 1.3) : s.kind === 'ford' || s.kind === 'bridge' ? O.roadW / 2 + 1 : 0;
 					const c = pt(s.at.x * SQ, Math.max(0.6, s.at.y - up) * SQ);
 					return g({ class: 'mapsmith-badge', 'data-place': s.n - 1 }, [
 						el('circle', { class: 'mapsmith-ring', cx: f(c.x), cy: f(c.y), r: rad * 2.2, fill: 'none', stroke: P.badgeInk, 'stroke-width': 3, visibility: 'hidden', 'pointer-events': 'none' }),
@@ -946,6 +1411,7 @@ export function renderOutdoor(O: Outdoor, o: OutdoorRenderOptions = {}): Node {
 		kids.push(g({ 'font-family': 'Georgia, serif', 'font-size': 15, fill: P.label, stroke: P.badge, 'stroke-width': 3, 'stroke-linejoin': 'round', 'paint-order': 'stroke' }, bar));
 	}
 	kids.push(el('rect', { x: 1, y: 1, width: PW - 2, height: PH - 2, fill: 'none', stroke: P.ink, 'stroke-width': 2 }));
+	if (pats.length) kids.splice(defsAt, 0, el('defs', {}, pats));
 	return el('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: `0 0 ${PW} ${PH}`, class: 'mapsmith-svg' }, kids);
 }
 

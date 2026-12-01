@@ -81,6 +81,27 @@ terrain: hills
 
 Every town, village and ruin is numbered. Click one for what it is and a line about it. **Open its note** writes a note for it in a folder named after the region, and the note has the place's own map in it: a town block drawn to match, with its size, its water and its hills, or a dungeon block for a ruin. So a region opens into its towns, a town into its buildings, and a ruin into its rooms. The bar changes the water, the sea's side, the terrain and the land, and **New region** rolls a new seed.
 
+## Outdoor battle maps
+
+Add `map: outdoor` for one encounter's worth of country at five feet a square, 36 by 24 squares: trees, brush and rocks for cover, and something on the ground worth a look. The command **Insert an outdoor battle map** puts a block in for you.
+
+````
+```mapsmith
+map: outdoor
+seed: greyfell
+kind: river
+```
+````
+
+![A river crossing: a road over a plank bridge on stone footings, a boat drawn up on the bank, reeds, a campfire by a fallen log in a clearing, and woods all round, with six numbered spots](docs/outdoor.jpg)
+
+| Key | What it does |
+| --- | --- |
+| `kind` | `road`, a forest road with a fallen oak, a deer trail and the odd cart or camp, or `river`, the road crossing a river by a bridge or a ford |
+| `name` | The map's name. Leave it out and the seed picks one. |
+
+Every spot worth a look is numbered. Click one for what it is and a line about it. **Open its note** writes a note for it with a hook to start the fight or the scene. The bar switches the kind, and **New map** rolls a new seed.
+
 ## Ships
 
 Add `map: ship` and the block draws a spaceship's deck plan instead: rooms, corridors, doors, airlocks, hatches and the fittings in each room, numbered like a town's places.
@@ -174,7 +195,7 @@ Every map has a **Save as picture** button under it. It writes the players' map 
 
 ## Pro
 
-Everything above is free. [Mapsmith Pro](https://bulkhead.bananafest-destiny.com/go/pro/readme) is a one-time payment of $6 on itch. It adds a **Save for virtual tabletop** button under every town, region, dungeon, ship and building plan. It writes a Universal VTT file (`.dd2vtt`) beside your note: the map as your players should see it, with no numbers and secret doors drawn as plain wall, plus the walls, doors, windows and lights already placed.
+Everything above is free. [Mapsmith Pro](https://bulkhead.bananafest-destiny.com/go/pro/readme) is a one-time payment of $6 on itch. It adds a **Save for virtual tabletop** button under every town, region, dungeon, ship, building plan and outdoor map. It writes a Universal VTT file (`.dd2vtt`) beside your note: the map as your players should see it, with no numbers and secret doors drawn as plain wall, plus the walls, doors, windows and lights already placed.
 
 Pro also adds **Save for Atlas VTT**. It writes a collection (`.atlas-collection.zip`) that [Atlas VTT](https://atlas-vtt.dev) opens with **Asset manager**, the **…** menu beside the collection's name, **Import collection**. The map comes in as a scene with its walls, doors and lights, and a numbered pin on every room or place; click a pin and its note opens, the same note **Open its note** writes. Mapsmith is not made, endorsed or supported by Atlas VTT or Atlas Online. Problems with it go to [Mapsmith's issues](https://github.com/WickedCreativeSystems/mapsmith/issues).
 
@@ -182,7 +203,7 @@ Without a key the buttons are still there: it shows the map you're looking at wi
 
 ![A crypt saved with Pro: the players' map with its walls drawn in red and its doors in blue, as a virtual tabletop reads them](docs/pro.jpg)
 
-In a town every building and the town wall are walls and the gates are doors, on a grid of five metres a square (ten on a large town or city). A region is saved as an overland map with the place names on it, a kilometre a square, for travel. Roll20 takes it from Create Page, Upload Background (the walls and lights work on a paid Roll20 plan, which Dynamic Lighting needs). Atlas VTT imports it as it is, the battle-map plugin for Obsidian, so you can run the map in the same vault you made it in (Atlas leaves out barred gates, which it reads as windows). Foundry reads it with the Universal Battlemap Importer module ([how to load it in each](https://bulkhead.bananafest-destiny.com/dungeon-map-generator/)). On Foundry 13 or 14 you can skip the file: [Mapsmith for Foundry](https://bulkhead.bananafest-destiny.com/mapsmith/foundry/) is a module that makes the scene from a seed, with its walls, doors and lights, using the same key. Its source is in the `foundry/` folder.
+In a town every building and the town wall are walls and the gates are doors, on a grid of five metres a square (ten on a large town or city). An outdoor map is saved at five feet a square, with the woods edges blocking sight and any campfire giving light. A region is saved as an overland map with the place names on it, a kilometre a square, for travel. Roll20 takes it from Create Page, Upload Background (the walls and lights work on a paid Roll20 plan, which Dynamic Lighting needs). Atlas VTT imports it as it is, the battle-map plugin for Obsidian, so you can run the map in the same vault you made it in (Atlas leaves out barred gates, which it reads as windows). Foundry reads it with the Universal Battlemap Importer module ([how to load it in each](https://bulkhead.bananafest-destiny.com/dungeon-map-generator/)). On Foundry 13 or 14 you can skip the file: [Mapsmith for Foundry](https://bulkhead.bananafest-destiny.com/mapsmith/foundry/) is a module that makes the scene from a seed, with its walls, doors and lights, using the same key. Its source is in the `foundry/` folder.
 
 After you buy, copy your download page's address. Paste it into Mapsmith's settings under **Pro key** and press **Check**. Pro stays on in that vault from then on. Lost it? Type the email you bought with under **Lost your key?**.
 

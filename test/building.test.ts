@@ -104,3 +104,23 @@ describe('store rooms', () => {
 				}
 			});
 });
+
+// 6 Dec: names came from one list and lines from another, so a straw loft read "Bins of grain" and a
+// guildhall had three rooms all called Meeting room. Every room in a building now has its own name,
+// guest rooms aside, and a mill has no hayloft.
+describe('room names', () => {
+	for (const kind of BUILDING_KINDS)
+		it(`${kind}: no name twice, and no hay in a mill`, () => {
+			for (let i = 0; i < 60; i++) {
+				const g = generateBuilding(kind, `names-${i}`);
+				const names = g.decks.flatMap((d) => keyEntries(d).map((e) => e.name)).filter((n) => !/^Room \d|guest/i.test(n));
+				const notes = g.decks.flatMap((d) => keyEntries(d).map((e) => `${e.name}: ${e.notes}`));
+				if (kind !== 'inn' && kind !== 'tavern') expect(new Set(names).size, names.join(', ')).toBe(names.length);
+				if (kind === 'mill') expect(notes.join('\n')).not.toMatch(/hay/i);
+				for (const n of notes) {
+					if (n.startsWith('Straw loft')) expect(n).not.toMatch(/grain|bins/i);
+					if (n.startsWith('Robe room')) expect(n).toMatch(/robe/i);
+				}
+			}
+		});
+});

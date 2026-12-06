@@ -36,6 +36,8 @@ interface Role {
 	/** in the back row, no window */
 	shut?: boolean;
 	say: string[];
+	/** lines for one name only, used in place of say, so a straw loft never reads as a grain bin */
+	by?: Record<string, string[]>;
 	fit: (f: Fit) => void;
 }
 
@@ -156,7 +158,7 @@ const ROLES: Record<string, Role> = {
 		fit: (f) => { f.centre('table'); f.scatter('chair', 2); f.mid('bookcase', f.head); },
 	},
 	bedroom: {
-		names: ['Bedroom', 'Back bedroom', 'Small bedroom', 'End bedroom'], tint: 1,
+		names: ['Bedroom', 'Back bedroom', 'Small bedroom', 'End bedroom', 'Corner bedroom', 'Spare room'], tint: 1,
 		say: ['A bed, a chest and a window onto the street.', 'Clothes on every hook and a bed that creaks.', 'Swept and bare, the bed made up for whoever comes next.'],
 		fit: (f) => { f.mid('bed', f.head); f.scatter('chest', 1); },
 	},
@@ -181,8 +183,15 @@ const ROLES: Record<string, Role> = {
 		fit: (f) => { f.mid('bed', f.head); f.scatter('table', 1); f.scatter('chest', 1); },
 	},
 	meeting: {
-		names: ['Meeting room', "Masters' room", "Apprentices' room", 'Robe room'], tint: 1,
+		names: ['Meeting room', "Masters' room", "Apprentices' room", 'Robe room', 'Records room', 'Petition room', 'Side room'], tint: 1,
 		say: ['A round table, so no one sits at the head.', 'Chairs pushed back, cups left out, and an argument still in the air.', 'Where the guild settles what it will say downstairs.'],
+		by: {
+			"Masters' room": ['Good chairs, a decanter, and the masters\' private business.', 'Where the masters vote, and the vote is never close.'],
+			"Apprentices' room": ['Chairs pushed back, cups left out, and an argument still in the air.', 'Benches, a slate of the week\'s chores, and someone\'s lunch.'],
+			'Robe room': ['The guild\'s robes of office on pegs, each with a name sewn in.', 'Chains of office in a locked case, and robes that smell of cedar.'],
+			'Records room': ['Every member\'s oath, signed and boxed by year.', 'Old charters in tin tubes, and a clerk who guards them like gold.'],
+			'Petition room': ['A bench for anyone who wants something from the guild, and a long wait.', 'Letters asking for favours, sorted into yes, no and later.'],
+		},
 		fit: (f) => { f.centre('table'); f.scatter('chair', 3); },
 	},
 	changing: {
@@ -216,7 +225,7 @@ const ROLES: Record<string, Role> = {
 		fit: (f) => { f.along('bookcase', f.head); tables(f); },
 	},
 	stacks: {
-		names: ['Stacks', 'Old stacks', 'Deed room', 'Map room', 'Locked stacks', 'Upper stacks'], tint: 4,
+		names: ['Stacks', 'Old stacks', 'Deed room', 'Map room', 'Locked stacks', 'Upper stacks', 'East stacks', 'West stacks', 'Book store'], tint: 4,
 		say: ['Shelves so close you go sideways between them.', 'Rolls and boxes, labelled in a hand nobody can read any more.', 'Records of every birth, death and deed in town, more or less in order.'],
 		fit: shelves,
 	},
@@ -256,8 +265,12 @@ const ROLES: Record<string, Role> = {
 		fit: (f) => { f.mid('bed', f.head); f.scatter('table', 1); f.scatter('chest', 1); },
 	},
 	bunks: {
-		names: ['Bunk room', 'Long dorm', "Recruits' room", 'Old dorm'], tint: 1,
+		names: ['Bunk room', 'Long dorm', "Recruits' room", 'Old dorm', "Sergeants' room", 'Spare dorm'], tint: 1,
 		say: ['Beds in a row, a chest at the foot of each.', 'Boots by every bed, and someone snoring.'],
+		by: {
+			"Recruits' room": ['New boots, clean spears, and beds made too neatly.', 'Beds in a row, and a recruit polishing a helmet that is already clean.'],
+			"Sergeants' room": ['Two beds, better blankets than the rest get, and a bottle under one of them.', 'Beds for the sergeants, and a list of who is on report.'],
+		},
 		fit: (f) => { f.along('bed', f.head, 2); f.scatter('chest', 1); },
 	},
 	stalls: {
@@ -281,8 +294,23 @@ const ROLES: Record<string, Role> = {
 		fit: (f) => { f.mid('bed', f.head); f.scatter('chest', 1); },
 	},
 	loft: {
-		names: ['Hayloft', 'Back loft', 'Straw loft', 'Grain loft', 'Bin floor'], tint: 6,
-		say: ['Hay to the rafters, and a hatch to fork it down.', 'Dusty and warm. Good for hiding in, or sleeping off a night.', 'Bins of grain and a hoist at the window.'],
+		names: ['Hayloft', 'Back loft', 'Straw loft', 'Oat loft', 'End loft', 'Corner loft', 'Loft over the yard'], tint: 6,
+		say: ['Hay to the rafters, and a hatch to fork it down.', 'Dusty and warm. Good for hiding in, or sleeping off a night.'],
+		by: {
+			'Straw loft': ['Bales of straw for the stalls below, and a pitchfork left tines up.', 'Straw to the rafters, and a hatch to drop it down.'],
+			'Oat loft': ['Oat bins with heavy lids, and a hoist at the window.', 'Sacks of oats, and the scratch of something that got in.'],
+		},
+		fit: (f) => { f.scatter('barrel', 2); f.scatter('chest', 1); },
+	},
+	binfloor: {
+		names: ['Bin floor', 'Grain loft', 'Hoist room', 'Flour loft', 'Back loft', 'Gear loft'], tint: 6,
+		say: ['Grain bins with chutes running down to the stones below.', 'Dusty, and the floor hums with the wheel.'],
+		by: {
+			'Grain loft': ['Grain heaped on the boards to dry, and a rake leaning by the door.', 'Sacks of grain stacked by farm, each with its mark.'],
+			'Hoist room': ['A hoist at the open door, and a rope worn smooth by sacks.', 'The sack hoist, and a long drop to the yard.'],
+			'Flour loft': ['Flour on every beam, and sacks waiting for the carts.', 'White with flour from floor to rafters.'],
+			'Gear loft': ['Wooden gears the size of cartwheels, turning and groaning.', 'The great wheel\'s shaft and its gears, greased with tallow.'],
+		},
 		fit: (f) => { f.scatter('barrel', 2); f.scatter('chest', 1); },
 	},
 	foyer: {
@@ -424,7 +452,7 @@ const PLANS: Record<BuildingKind, Plan> = {
 	},
 	mill: {
 		w: [10, 12], bands: [{ d: [6, 7], rooms: ['millroom'] }, { d: [3, 4], rooms: ['sacks', 'weigh'] }],
-		upper: { must: ['miller'], fill: 'loft' }, by: 'The miller is',
+		upper: { must: ['miller'], fill: 'binfloor' }, by: 'The miller is',
 		known: ['Every farm round about brings its grain here.', 'The wheel has turned for a hundred years, and the miller\'s family for longer.', 'Bread is dear in town, and folk say the mill is why.'],
 		hooks: ['The wheel stopped overnight, and something is wedged in the race.', 'The miller is weighing short, and the village wants proof.', 'There is a door in the mill\'s cellar that opens onto the river.', 'Sacks go out at night by boat, and they are not flour.'],
 	},
@@ -447,7 +475,7 @@ const HIDDEN = [
 	'A small locked box, and its key on a nail behind the door.',
 	'A spyhole into the next room, at eye height.',
 	'A map of the town with three houses marked on it.',
-	'Coins sewn into the hem of a curtain.',
+	'Coins in a pouch, pushed into a gap in the wall.',
 ];
 
 function buildingName(r: Rng, kind: BuildingKind): string {
@@ -510,11 +538,12 @@ export function generateBuilding(kind: BuildingKind, seed: string, name?: string
 			}
 			const free = (['N', 'E', 'W', 'S'] as Side[]).filter((s) => !sides.has(s));
 			role.fit(fitter(d, b, r, taken, near, free.length ? (free[0] as Side) : 'N'));
-			const nm = role.names.find((x) => !used.has(x)) ?? role.names[0];
+			// every name once; past the end of the list, number them (Stacks 2) rather than repeat one
+			const nm = role.names.find((x) => !used.has(x)) ?? [2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${role.names[0]} ${n}`).find((x) => !used.has(x)) ?? role.names[0];
 			used.add(nm);
 			const notes: string[] = [];
 			if (b.role === 'guest') notes.push(chance(r, 0.3) ? 'Empty tonight, and aired.' : `Taken by ${person(r)}, ${guests.pop() ?? pick(r, GUESTS)}.`);
-			else notes.push(pick(r, role.say));
+			else notes.push(pick(r, role.by?.[nm] ?? role.say));
 			if (role.sleeps) notes.push(`${who.split(',')[0] as string} sleeps here.`); // a town's keeper comes with a few words about them
 			if (b.role === 'vestry' && !d.stamps.some((st) => st.kind === 'stairs')) {
 				fitter(d, b, r, taken, near, 'N').scatter('stairs', 1);

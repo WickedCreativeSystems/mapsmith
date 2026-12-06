@@ -108,7 +108,7 @@ const ROLES: Record<string, Role> = {
 	forge: {
 		names: ['Forge'], tint: 3, door: 'arch',
 		say: ['The fire, the anvil, and a trough of black water to quench in.', 'Open to the street, hot as summer all year, and loud.', 'Horseshoes on nails by the hundred, and a half-made gate on the floor.'],
-		fit: (f) => { f.mid('brazier', f.head); f.centre('table'); f.ends('rack', f.head); f.scatter('barrel', 1); },
+		fit: (f) => { f.mid('brazier', f.head); f.centre('anvil'); f.ends('rack', f.head); f.scatter('barrel', 1); },
 	},
 	coal: {
 		names: ['Coal store', 'Fuel store'], tint: 6, shut: true,

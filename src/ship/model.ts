@@ -40,7 +40,7 @@ export type StampKind =
   | 'turret' | 'medbed' | 'ladder' | 'lift' | 'stairs' | 'vent' | 'pillar' | 'engine'
   | 'bunk2' | 'reactor2' | 'container' | 'cryobank' | 'bench' | 'airlockroom' | 'shuttle' | 'tank'
   // Mapsmith's dungeon fittings
-  | 'altar' | 'statue' | 'chest' | 'sarcophagus' | 'well' | 'brazier' | 'bookcase' | 'barrel' | 'rubble' | 'throne' | 'bed' | 'trapdoor' | 'rack' | 'bones'
+  | 'altar' | 'statue' | 'chest' | 'sarcophagus' | 'well' | 'brazier' | 'bookcase' | 'barrel' | 'rubble' | 'throne' | 'bed' | 'trapdoor' | 'rack' | 'bones' | 'anvil'
 
 /** Footprint in cells before rotation (w across, h down). */
 export const FOOTPRINT: Partial<Record<StampKind, [number, number]>> = {

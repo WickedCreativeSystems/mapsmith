@@ -513,10 +513,10 @@ export function renderRegion(R: Region, o: RegionRender = {}): Node {
 			R.sites.map((s) => {
 				const big = s.kind === 'settlement' ? { city: 27, 'large-town': 24, town: 22, village: 19, hamlet: 17 }[s.size ?? 'hamlet'] : 16;
 				const off = s.kind === 'settlement' ? { city: 30, 'large-town': 24, town: 20, village: 15, hamlet: 12 }[s.size ?? 'hamlet'] : 13;
-				// a name goes to the right of its place unless that runs off the map, into another place or into a name already set
-				const wide = s.name.length * big * 0.5;
+				// a name goes to the right of its place unless that runs off the map, into another place or into a name already set; running off the map is the worst of these, since a cut name cannot be read at all (6 Dec)
+				const wide = s.name.length * big * 0.56;
 				const box = (left: boolean) => ({ x0: left ? s.at.x - off - wide : s.at.x + off, x1: left ? s.at.x - off : s.at.x + off + wide, y0: s.at.y - big, y1: s.at.y + 6 });
-				const hits = (b: Box) => (b.x0 < 4 || b.x1 > W - 4 ? 1 : 0) + R.sites.filter((o) => o !== s && o.at.x > b.x0 - 14 && o.at.x < b.x1 + 14 && o.at.y > b.y0 - 34 && o.at.y < b.y1 + 14).length + set.filter((o) => o.x0 < b.x1 && o.x1 > b.x0 && o.y0 < b.y1 && o.y1 > b.y0).length;
+				const hits = (b: Box) => (b.x0 < 4 || b.x1 > W - 4 ? 5 : 0) + R.sites.filter((o) => o !== s && o.at.x > b.x0 - 14 && o.at.x < b.x1 + 14 && o.at.y > b.y0 - 34 && o.at.y < b.y1 + 14).length + set.filter((o) => o.x0 < b.x1 && o.x1 > b.x0 && o.y0 < b.y1 && o.y1 > b.y0).length;
 				const right = box(false), leftBox = box(true);
 				const left = hits(leftBox) < hits(right);
 				set.push(left ? leftBox : right);

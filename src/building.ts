@@ -36,6 +36,8 @@ interface Role {
 	/** in the back row, no window */
 	shut?: boolean;
 	say: string[];
+	/** steam or water: nothing made of paper is hidden here */
+	wet?: boolean;
 	/** lines for one name only, used in place of say, so a straw loft never reads as a grain bin */
 	by?: Record<string, string[]>;
 	fit: (f: Fit) => void;
@@ -201,8 +203,8 @@ const ROLES: Record<string, Role> = {
 	},
 	cold: {
 		names: ['Cold bath'], tint: 2,
-		say: ['A stone pool of cold water, deep enough to stand in, and the gasp of whoever just got in.', 'Green water under a high window. Coins glint on the bottom.'],
-		fit: (f) => { f.centre('statue'); f.ends('bench', f.head); },
+		say: ['A stone pool of cold water, deep enough to stand in, and the gasp of whoever just got in.', 'Green water, cold as a well. Coins glint on the bottom.'], wet: true,
+		fit: (f) => { f.centre('bath'); f.ends('bench', f.head); },
 	},
 	warm: {
 		names: ['Warm room'], tint: 5,
@@ -211,7 +213,7 @@ const ROLES: Record<string, Role> = {
 	},
 	hot: {
 		names: ['Steam room', 'Hot room'], tint: 3,
-		say: ['Steam so thick you hear people before you see them.', 'Hot stones in a basket, and water thrown over them.'],
+		say: ['Steam so thick you hear people before you see them.', 'Hot stones in a basket, and water thrown over them.'], wet: true,
 		fit: (f) => { f.centre('brazier'); f.along('bench', f.head); },
 	},
 	furnace: {
@@ -468,6 +470,7 @@ const GUESTS = [
 	'a courier who sleeps in their boots',
 	'a widow travelling alone, armed',
 ];
+const PAPER = new Set(['A ledger that does not match the one out front.', 'Letters tied with a ribbon, never meant to be found.', 'A map of the town with three houses marked on it.']);
 const HIDDEN = [
 	'A loose board with a purse under it.',
 	'A ledger that does not match the one out front.',
@@ -549,7 +552,10 @@ export function generateBuilding(kind: BuildingKind, seed: string, name?: string
 				fitter(d, b, r, taken, near, 'N').scatter('stairs', 1);
 				notes.push('Stairs go down to the crypt under the temple.');
 			}
-			if ((num === secretAt + 1 || b.role === 'old') && hidden.length) notes.push(`Hidden: ${hidden.pop()}`);
+			if ((num === secretAt + 1 || b.role === 'old') && hidden.length) {
+				const dry = (ROLES[b.role] as Role).wet ? hidden.findLastIndex((h) => !PAPER.has(h)) : hidden.length - 1;
+				if (dry >= 0) notes.push(`Hidden: ${hidden.splice(dry, 1)[0]}`);
+			}
 			d.key[b.id] = { num: num++, name: nm, notes: notes.join('\n') };
 		}
 		// windows last, so a bed can stand under one

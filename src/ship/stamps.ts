@@ -23,7 +23,7 @@ export const STAMP_LABELS: Record<StampKind, string> = {
   bunk2: 'Bunk 1×2', reactor2: 'Reactor 2×2', container: 'Container 2×1', cryobank: 'Cryo bank 2×2', bench: 'Workbench 3×1',
   airlockroom: 'Airlock 2×2', shuttle: 'Shuttle 3×2', tank: 'Tank 1×2',
   altar: 'Altar 2×1', statue: 'Statue', chest: 'Chest', sarcophagus: 'Sarcophagus 1×2', well: 'Well', brazier: 'Brazier', bookcase: 'Bookcase 2×1',
-  barrel: 'Barrel', rubble: 'Rubble', throne: 'Throne', bed: 'Bed 1×2', trapdoor: 'Trapdoor', rack: 'Weapon rack 2×1', bones: 'Bones', anvil: 'Anvil',
+  barrel: 'Barrel', rubble: 'Rubble', throne: 'Throne', bed: 'Bed 1×2', trapdoor: 'Trapdoor', rack: 'Weapon rack 2×1', bones: 'Bones', anvil: 'Anvil', bath: 'Bath 3×2',
 }
 export const STAMP_KINDS = Object.keys(STAMP_LABELS) as StampKind[]
 
@@ -231,6 +231,13 @@ export function drawStamp(s: Surface, kind: Stamp['kind'], c: StampColors) {
       s.circle(0.5, 0.5, 0.36, accent, stroke, LW * 0.7)        // the stump
       s.poly([[0.3, 0.38], [0.66, 0.38], [0.9, 0.5], [0.66, 0.62], [0.3, 0.62], [0.24, 0.66], [0.14, 0.66], [0.14, 0.34], [0.24, 0.34]], fill, stroke, LW)
       s.rect(0.36, 0.45, 0.08, 0.1, stroke)                      // the hardy hole
+      break
+    case 'bath':
+      // a sunk pool from above: a stone rim, water, and steps down at one end
+      s.rect(0.06, 0.06, W - 0.12, H - 0.12, fill, stroke, LW)
+      s.rect(0.24, 0.24, W - 0.48, H - 0.48, '#7fa7b0', stroke, LW * 0.8)
+      for (let i = 0; i < 3; i++) s.line(0.36 + i * 0.16, 0.24, 0.36 + i * 0.16, H - 0.24, stroke, LW * 0.5)
+      for (const [x, y] of [[1.5, 0.7], [2.1, 1.25]] as const) s.line(x - 0.22, y, x + 0.22, y, '#e8f0f2', LW * 0.7) // ripples
       break
     case 'bones':
       // crossed bones, a knob at each end, under a skull

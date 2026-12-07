@@ -715,7 +715,7 @@ class MapsmithSettingTab extends PluginSettingTab {
 				name: 'Pro key',
 				desc: 'The address of your itch download page for Mapsmith Pro, or the key at the end of it. It turns on Save for virtual tabletop and Save for Atlas VTT under every map: towns, regions, ships, dungeons and the inside of buildings. Mapsmith Pro is $6, once, at bananafestdestiny.itch.io/mapsmith-pro. Check asks this plugin\'s server once, and saving stays on after that, offline too. The key is kept in this vault\'s plugin folder.',
 				render: (setting) => {
-					if (!p.settings.vtt) setting.descEl.createDiv().createEl('a', { text: 'Get Mapsmith Pro, $6 once', href: `${SERVER}/go/pro/settings` });
+					if (!p.settings.vtt) setting.descEl.createDiv().createEl('a', { text: 'Get a key on itch, $6 once', href: `${SERVER}/go/pro/settings` });
 					const said = setting.descEl.createDiv({ cls: 'mapsmith-said' });
 					setting
 						.addText((t) =>
@@ -742,7 +742,7 @@ class MapsmithSettingTab extends PluginSettingTab {
 				name: 'More from the same maker',
 				desc: 'DM Screen, Mapsmith Pro, Solo Oracle Pro and Bulkhead, the four paid tools, come together in one bundle on itch.',
 				render: (setting) => {
-					setting.descEl.createDiv().createEl('a', { text: 'The Tabletop Toolkit on itch', href: 'https://bulkhead.bananafest-destiny.com/go/bundle/mapsmith-settings' });
+					setting.descEl.createDiv().createEl('a', { text: 'All four paid tools in one bundle on itch', href: 'https://bulkhead.bananafest-destiny.com/go/bundle/mapsmith-settings' });
 				},
 			},
 		];

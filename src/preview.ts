@@ -61,7 +61,7 @@ export class ProPreview extends Modal {
 		const row = el.createDiv({ cls: 'mapsmith-preview-buy' });
 		row.createEl('a', { text: `${PRO}, $6 once`, cls: 'mod-cta', href: this.buy });
 		row.createEl('button', { text: 'Close' }).addEventListener('click', () => this.close());
-		el.createEl('p', { text: `After you buy, paste your download page's address as the Pro key in this plugin's settings. One key works in Obsidian and on the web.`, cls: 'setting-item-description' });
+		el.createEl('p', { text: `After you buy, paste your download page's address into the key box in this plugin's settings. One key works in Obsidian and on the web.`, cls: 'setting-item-description' });
 	}
 
 	onClose() {

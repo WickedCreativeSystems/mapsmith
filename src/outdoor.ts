@@ -1,14 +1,15 @@
 // An outdoor battle map: a stretch of country at five feet a square, the size of one encounter. The first kind is
 // a road through a wood: the road winds across, the trees close in and draw back, and five to seven numbered spots
 // along it each have a line and a hook. In a virtual tabletop the edges of the woods and the big rocks block sight,
-// and a campfire gives light.
+// and a campfire gives light. The chasm kind (plateaus split by chasms, crossed by rope bridges) lives in chasm.ts.
 
 import { add, chaikin, dist, pt, sub, type Pt } from './geom';
 import { DARK, LIGHT, el, f, g, type Node } from './render';
 import { fork, int, makeNoise, makeRng, pick, range, shuffle, type Rng } from './rng';
+import { generateChasm, renderChasm, type ChasmData } from './chasm';
 
-export type OutdoorKind = 'road' | 'river';
-export const OUTDOOR_KINDS: OutdoorKind[] = ['road', 'river'];
+export type OutdoorKind = 'road' | 'river' | 'chasm';
+export const OUTDOOR_KINDS: OutdoorKind[] = ['road', 'river', 'chasm'];
 
 export interface OutdoorOptions {
 	seed: string;
@@ -18,9 +19,9 @@ export interface OutdoorOptions {
 export const OUTDOOR_DEFAULTS: OutdoorOptions = { seed: 'mapsmith', kind: 'road' };
 
 /** What a square is. Trees block sight; brush and rock are hard going. */
-export const GRASS = 0, ROAD = 1, TRAIL = 2, TREE = 3, BRUSH = 4, ROCK = 5, WATER = 6;
+export const GRASS = 0, ROAD = 1, TRAIL = 2, TREE = 3, BRUSH = 4, ROCK = 5, WATER = 6, CHASM = 7;
 
-export type FeatureKind = 'log' | 'cart' | 'boulder' | 'campfire' | 'waystone' | 'stump' | 'boat';
+export type FeatureKind = 'log' | 'cart' | 'boulder' | 'campfire' | 'waystone' | 'stump' | 'boat' | 'cairn' | 'stake' | 'bones' | 'pool';
 
 export interface Feature {
 	kind: FeatureKind;
@@ -32,7 +33,7 @@ export interface Feature {
 	angle: number;
 }
 
-export type SpotKind = 'cart' | 'camp' | 'log' | 'boulders' | 'waystone' | 'hollow' | 'trail' | 'bend' | 'ford' | 'bridge' | 'boat' | 'reeds';
+export type SpotKind = 'cart' | 'camp' | 'log' | 'boulders' | 'waystone' | 'hollow' | 'trail' | 'bend' | 'ford' | 'bridge' | 'boat' | 'reeds' | 'span' | 'broken' | 'cairn' | 'descent' | 'pool' | 'bones';
 
 export interface Spot {
 	n: number;
@@ -63,24 +64,26 @@ export interface Outdoor {
 	crossing: 'bridge' | 'ford' | null;
 	crossAt: Pt | null;
 	reeds: { x: number; y: number; r: number }[];
+	/** plateaus and the bridges between them, on a chasm map */
+	chasm?: ChasmData;
 }
 
 /** Pixels a square in the drawing. */
 export const SQ = 40;
-const W = 36, H = 24;
+export const W = 36, H = 24;
 
 const ROAD_NAMES = ['Old', "King's", 'Low', 'Salt', "Drover's", "Pilgrim's", 'Long', 'Mill', 'Hollow', "Tinker's", 'Grey', 'North'];
 const RIVER_NAMES = ['Wend', 'Swale', 'Hollin', 'Tarrow', 'Lissen', 'Maddow', 'Brenna', 'Withy', 'Sorrel', 'Eddle', 'Rushmere', 'Coldwater'];
 const WOOD_NAMES = ['Ash', 'Thorn', 'Elder', 'Raven', 'Hart', 'Wolf', 'Bramble', 'Oak', 'Yew', 'Briar', 'Fern', 'Moss'];
 
-interface SpotText {
+export interface SpotText {
 	names: string[];
 	label: string;
 	lines: string[];
 	hooks: string[];
 }
 
-const TEXT: Record<SpotKind, SpotText> = {
+const TEXT: Partial<Record<SpotKind, SpotText>> = {
 	cart: {
 		names: ['The overturned cart', 'The broken wagon', 'The abandoned cart'],
 		label: 'Wreck',
@@ -316,6 +319,7 @@ function atX(line: Pt[], x: number): Pt {
 
 export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 	const opts: OutdoorOptions = { ...OUTDOOR_DEFAULTS, ...input };
+	if (opts.kind === 'chasm') return generateChasm(opts);
 	const r = makeRng(`${opts.seed}:outdoor:${opts.kind}`);
 	const isRiver = opts.kind === 'river';
 	let name = isRiver ? '' : opts.name ?? `The ${pick(fork(r, 'name'), ROAD_NAMES)} Road through ${pick(fork(r, 'wood'), WOOD_NAMES)}wood`;
@@ -668,7 +672,7 @@ export function generateOutdoor(input: Partial<OutdoorOptions> = {}): Outdoor {
 		.filter((s) => !!s.at)
 		.sort((a, b) => a.at.x - b.at.x)
 		.map((s, i) => {
-			const t = TEXT[s.k];
+			const t = TEXT[s.k] as SpotText;
 			return { n: i + 1, kind: s.k, name: pick(tx, t.names), label: t.label, line: pick(tx, t.lines), hook: pick(tx, t.hooks), at: s.at };
 		});
 
@@ -798,7 +802,7 @@ export interface OutdoorRenderOptions {
 
 const line = (p: Pt[]) => (p.length ? `M${p.map((q) => `${f(q.x * SQ)} ${f(q.y * SQ)}`).join('L')}` : '');
 
-function blob(c: { x: number; y: number }, rx: number, ry: number, angle: number, r: Rng, bumps = 9): string {
+export function blob(c: { x: number; y: number }, rx: number, ry: number, angle: number, r: Rng, bumps = 9): string {
 	const pts: Pt[] = [];
 	for (let i = 0; i < bumps; i++) {
 		const a = (i / bumps) * Math.PI * 2, k = range(r, 0.82, 1.08);
@@ -810,7 +814,7 @@ function blob(c: { x: number; y: number }, rx: number, ry: number, angle: number
 }
 
 // Round dots for many crowns, a few paths instead of hundreds of circles (as the town draws its trees).
-function dots(list: { x: number; y: number; r: number }[], color: string, k: number, dx: number, dy: number, op = 1): Node {
+export function dots(list: { x: number; y: number; r: number }[], color: string, k: number, dx: number, dy: number, op = 1): Node {
 	const by = new Map<number, string[]>();
 	for (const c of list) {
 		const w = Math.max(1, Math.round(c.r * k * SQ));
@@ -1223,6 +1227,7 @@ function drawBoat(ft: Feature, P: OutdoorPalette): Node[] {
 }
 
 export function renderOutdoor(O: Outdoor, o: OutdoorRenderOptions = {}): Node {
+	if (O.chasm) return renderChasm(O, o);
 	const P = o.palette ?? OUT_LIGHT;
 	const r = makeRng(`${O.opts.seed}:outdoor-paint`);
 	const PW = O.w * SQ, PH = O.h * SQ;
@@ -1372,7 +1377,14 @@ export function renderOutdoor(O: Outdoor, o: OutdoorRenderOptions = {}): Node {
 	kids.push(dots(O.trees, P.tree, 1.8, 0, 0));
 	kids.push(dots(O.trees, P.treeLight, 0.6, -0.4, -0.42, 0.75));
 	kids.push(g({}, over));
+	// beside the thing it marks rather than on it
+	const up = (s: Spot) => (s.kind === 'cart' || s.kind === 'camp' || s.kind === 'waystone' || s.kind === 'boulders' || s.kind === 'boat' || s.kind === 'reeds' ? (s.kind === 'boulders' ? 2.2 : 1.3) : s.kind === 'ford' || s.kind === 'bridge' ? O.roadW / 2 + 1 : 0);
+	return finishOutdoor(O, o, P, kids, pats, defsAt, up);
+}
 
+/** The grid, the numbered badges, the title and scale, and the border, over a drawn outdoor map; then the svg. */
+export function finishOutdoor(O: Outdoor, o: OutdoorRenderOptions, P: Pick<OutdoorPalette, 'grid' | 'badge' | 'badgeInk' | 'ink' | 'label'>, kids: Node[], pats: Node[], defsAt: number, up: (s: Spot) => number): Node {
+	const PW = O.w * SQ, PH = O.h * SQ;
 	if (o.grid !== false) {
 		const gl: string[] = [];
 		for (let x = 1; x < O.w; x++) gl.push(`M${x * SQ} 0V${PH}`);
@@ -1386,9 +1398,7 @@ export function renderOutdoor(O: Outdoor, o: OutdoorRenderOptions = {}): Node {
 			g(
 				{ 'font-family': 'Georgia, serif', 'font-size': 17, 'text-anchor': 'middle', 'font-weight': 'bold' },
 				O.spots.map((s) => {
-					// beside the thing it marks rather than on it
-					const up = s.kind === 'cart' || s.kind === 'camp' || s.kind === 'waystone' || s.kind === 'boulders' || s.kind === 'boat' || s.kind === 'reeds' ? (s.kind === 'boulders' ? 2.2 : 1.3) : s.kind === 'ford' || s.kind === 'bridge' ? O.roadW / 2 + 1 : 0;
-					const c = pt(s.at.x * SQ, Math.max(0.6, s.at.y - up) * SQ);
+					const c = pt(s.at.x * SQ, Math.max(0.6, s.at.y - up(s)) * SQ);
 					return g({ class: 'mapsmith-badge', 'data-place': s.n - 1 }, [
 						el('circle', { class: 'mapsmith-ring', cx: f(c.x), cy: f(c.y), r: rad * 2.2, fill: 'none', stroke: P.badgeInk, 'stroke-width': 3, visibility: 'hidden', 'pointer-events': 'none' }),
 						el('circle', { cx: f(c.x), cy: f(c.y), r: rad, fill: P.badge, stroke: P.badgeInk, 'stroke-width': 2 }),

@@ -220,7 +220,7 @@ export function parseBlock(src: string): Parsed {
 	}
 	const outdoor: OutdoorOptions = { ...OUTDOOR_DEFAULTS, seed: opts.seed, name: opts.name };
 	if (kind && map === 'outdoor') {
-		const v = kind === 'forest road' || kind === 'forest' || kind === 'outdoor' || kind === 'path' ? 'road' : kind === 'river crossing' || kind === 'ford' || kind === 'bridge' || kind === 'crossing' ? 'river' : kind;
+		const v = kind === 'forest road' || kind === 'forest' || kind === 'outdoor' || kind === 'path' ? 'road' : kind === 'river crossing' || kind === 'ford' || kind === 'bridge' || kind === 'crossing' ? 'river' : kind === 'chasms' || kind === 'plateau' || kind === 'plateaus' || kind === 'chasm plateaus' || kind === 'mesa' || kind === 'mesas' ? 'chasm' : kind;
 		if ((OUTDOOR_KINDS as string[]).includes(v)) outdoor.kind = v as OutdoorKind;
 		else problems.push(`an outdoor map's kind can be ${OUTDOOR_KINDS.join(', ')}`);
 	} else if (kind && map === 'building') {

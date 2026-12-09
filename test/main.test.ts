@@ -120,7 +120,7 @@ describe('saving for a virtual tabletop', () => {
 		const box = Modal.last!.contentEl;
 		expect(box.textContent).toMatch(/This one has \d+ walls, \d+ doors?/);
 		expect(box.querySelector('a.mod-cta')!.getAttribute('href')).toBe('https://bulkhead.bananafest-destiny.com/go/pro/obsidian');
-		expect(box.textContent).toContain('Pro key');
+		expect(box.textContent).toContain('key box');
 	});
 
 	it('has the button under a town too', () => {
@@ -138,7 +138,7 @@ describe('saving for a virtual tabletop', () => {
 		atlas().click();
 		for (let i = 0; i < 5; i++) await flush();
 		expect([...app.vault.binaries.keys()]).toEqual([]);
-		expect(Modal.last!.contentEl.textContent).toContain('Pro key');
+		expect(Modal.last!.contentEl.textContent).toContain('key box');
 		plugin.settings.vtt = true;
 		atlas().click();
 		for (let i = 0; i < 20 && !app.vault.binaries.size; i++) await new Promise((r) => setTimeout(r, 20));

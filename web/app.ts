@@ -17,6 +17,7 @@ const BLOCKS: Record<string, string> = {
 	building: 'map: building\nseed: saltmarch\nkind: inn',
 	outdoor: 'map: outdoor\nseed: oakford\nkind: road',
 	river: 'map: outdoor\nseed: oakford\nkind: river',
+	chasm: 'map: outdoor\nseed: oakford\nkind: chasm',
 };
 const fence = (body: string) => '```mapsmith\n' + body + '\n```';
 
@@ -103,6 +104,7 @@ const draw = () => {
 	countSolo();
 	let kind = /^map:\s*(\w+)/m.exec(note())?.[1] ?? 'town';
 	if (kind === 'outdoor' && /^kind:\s*river/m.test(note())) kind = 'river';
+	if (kind === 'outdoor' && /^kind:\s*chasm/m.test(note())) kind = 'chasm';
 	for (const b of document.querySelectorAll<HTMLButtonElement>('[data-map]')) b.classList.toggle('mod-cta', b.dataset.map === kind);
 	if (app.active && app.active !== NOTE) {
 		madeBox.hidden = false;

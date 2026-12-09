@@ -97,7 +97,7 @@ kind: river
 
 | Key | What it does |
 | --- | --- |
-| `kind` | `road`, a forest road with a fallen oak, a deer trail and the odd cart or camp, or `river`, the road crossing a river by a bridge or a ford |
+| `kind` | `road`, a forest road with a fallen oak, a deer trail and the odd cart or camp, `river`, the road crossing a river by a bridge or a ford, or `chasm`, high plateaus split by deep chasms and joined by rope bridges, with a broken bridge, a way down and finds on the floor |
 | `name` | The map's name. Leave it out and the seed picks one. |
 
 Every spot worth a look is numbered. Click one for what it is and a line about it. **Open its note** writes a note for it with a hook to start the fight or the scene. The bar switches the kind, and **New map** rolls a new seed.

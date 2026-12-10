@@ -1,9 +1,10 @@
-// Mapsmith in Foundry VTT: a button in the Scenes tab makes a town, dungeon, ship or building from a seed as a scene,
+// Mapsmith in Foundry VTT: a button in the Scenes tab makes a town, dungeon, ship, building or outdoor map from a seed as a scene,
 // with its grid set and the GM's key as a journal. With a Mapsmith Pro key the scene also gets its walls, doors and
 // lights. The map is drawn in the browser and uploaded to the world's data folder; the only call out is the key check.
 import { DUNGEON_KINDS, DUNGEON_SIZES } from '../src/dungeon';
 import { BUILDING_KINDS } from '../src/building';
 import { SHIP_SIZES, newSeed } from '../src/block';
+import { OUTDOOR_KINDS } from '../src/outdoor';
 import { SIZES, WATERS } from '../src/town';
 import { blockFor, make, sceneData, type Kind, type Made, type Result } from './make';
 
@@ -73,6 +74,7 @@ const CHOICES: Record<Kind, [string, string, readonly string[], string][]> = {
 		['mood', 'State', ['intact', 'derelict'], 'intact'],
 	],
 	building: [['kind', 'Kind', BUILDING_KINDS, 'inn']],
+	outdoor: [['kind', 'Kind', OUTDOOR_KINDS, 'road']],
 };
 
 Hooks.once('init', () => {

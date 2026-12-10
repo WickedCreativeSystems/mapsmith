@@ -21,6 +21,17 @@ describe('Mapsmith for Foundry', () => {
 		expect(b).toBe('map: dungeon\nseed: saltmarch\nkind: mine\nsize: lair\nlook: plain');
 		expect(make(b).scenes[0]?.svg).toBe(make(b).scenes[0]?.svg);
 	});
+	for (const kind of ['road', 'river', 'chasm'])
+		it(`makes a ${kind} outdoor map at five feet a square`, () => {
+			const r = make(blockFor('outdoor', 'saltmarch', { kind }));
+			expect(r.scenes).toHaveLength(1);
+			const m = r.scenes[0]!;
+			expect(m.distance).toBe(5);
+			expect(m.units).toBe('ft');
+			expect(m.svg).not.toMatch(/data:image\/(png|jpe?g|webp)/);
+			expect(r.entries.length).toBeGreaterThan(0);
+			for (const e of r.entries) expect(e.lines.at(-1)).toMatch(/^Hook: ./);
+		});
 	it('says what is wrong with a bad choice', () => {
 		expect(() => make(blockFor('dungeon', 'x', { kind: 'volcano' }))).toThrow(/kind can be/);
 	});

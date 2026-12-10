@@ -3,6 +3,7 @@
 // Always the plain look: the module carries no generated art. Pure code, so it is tested with the plugin's own tests.
 import { CELLAR, generateBuilding } from '../src/building';
 import { generateDungeon } from '../src/dungeon';
+import { generateOutdoor, outdoorPalette, renderOutdoor } from '../src/outdoor';
 import { parseBlock, type MapKind } from '../src/block';
 import { LIGHT, renderTown, toString } from '../src/render';
 import { hashSeed } from '../src/rng';
@@ -10,9 +11,9 @@ import { generate } from '../src/ship/generate';
 import { keyEntries } from '../src/ship/model';
 import { DUNGEON_LIGHT, SHIP_LIGHT, renderDeck } from '../src/ship/svg';
 import { generateTown } from '../src/town';
-import { gridPixels, townMetres, townUvttData, uvttData, type UVTT } from '../src/vtt';
+import { gridPixels, outdoorUvttData, townMetres, townUvttData, uvttData, type UVTT } from '../src/vtt';
 
-export const KINDS = ['town', 'dungeon', 'ship', 'building'] as const satisfies readonly MapKind[];
+export const KINDS = ['town', 'dungeon', 'ship', 'building', 'outdoor'] as const satisfies readonly MapKind[];
 export type Kind = (typeof KINDS)[number];
 
 export interface Entry {
@@ -79,6 +80,20 @@ export function make(block: string): Result {
 			block,
 		};
 	}
+	if (p.map === 'outdoor') {
+		const O = generateOutdoor(p.outdoor);
+		const data = outdoorUvttData(O, 0);
+		// the players' picture: no numbers, no title and no grid, as in the plugin's Universal VTT export
+		const pic = renderOutdoor(O, { palette: outdoorPalette(false), labels: false, title: false, grid: false });
+		const { w, h } = sized(pic, data);
+		return {
+			title: O.name,
+			brief: [],
+			scenes: [{ name: O.name, svg: toString(pic), w, h, data, distance: 5, units: 'ft' }],
+			entries: O.spots.map((sp) => ({ num: sp.n, name: sp.name, lines: [sp.label, sp.line, `Hook: ${sp.hook}`] })),
+			block,
+		};
+	}
 	let s, palette;
 	if (p.map === 'dungeon') {
 		const made = generateDungeon(p.dungeon.size, p.dungeon.kind, p.dungeon.seed);
@@ -90,7 +105,7 @@ export function make(block: string): Result {
 	} else if (p.map === 'ship') {
 		s = generate(p.ship.size, p.ship.mood, hashSeed(p.ship.seed));
 		palette = SHIP_LIGHT;
-	} else throw new Error(`Mapsmith for Foundry makes towns, dungeons, ships and buildings, not a ${p.map}`);
+	} else throw new Error(`Mapsmith for Foundry makes towns, dungeons, ships, buildings and outdoor maps, not a ${p.map}`);
 	const title = s.name.replace(/^Derelict — /, '');
 	const many = s.decks.length > 1;
 	const scenes = s.decks.map((deck) => {

@@ -1,6 +1,6 @@
 # Mapsmith for Foundry VTT
 
-Towns, dungeons, ships and buildings from a seed, made into scenes.
+Towns, dungeons, ships, buildings and outdoor maps (a forest road, a river crossing, a chasm) from a seed, made into scenes.
 
 ## Install
 
@@ -14,12 +14,12 @@ Turn it on in your world under Manage Modules.
 
 ## Use
 
-As the GM, open the Scenes tab and press **Mapsmith map**. Pick a town, dungeon, ship or building, choose its size and kind, and keep or change the seed. Press **Make the scene**.
+As the GM, open the Scenes tab and press **Mapsmith map**. Pick a town, dungeon, ship, building or outdoor map, choose its size and kind, and keep or change the seed. Press **Make the scene**.
 
 You get:
 
 - the map, drawn and uploaded to `mapsmith/` in your world's data folder;
-- a scene with the grid already lined up with the map (a town's squares are in metres, a plan's are five feet);
+- a scene with the grid already lined up with the map (a town's squares are in metres; a plan's or an outdoor map's are five feet);
 - a journal, GM-only, with what happened there and every numbered place or room: who is there, what is in it, and a hook;
 - a ship or a building with more than one deck or floor gets a scene for each.
 

@@ -1,4 +1,5 @@
 import { App, Modal } from 'obsidian';
+import { price } from './sale';
 import type { UVTT } from './vtt';
 
 /** Draws the players' map with what a .dd2vtt would carry over it: walls red, doors blue, windows green, lights yellow. */
@@ -59,7 +60,7 @@ export class ProPreview extends Modal {
 		const cv = el.createEl('canvas');
 		drawPreview(cv, this.d, this.png).catch(() => cv.remove());
 		const row = el.createDiv({ cls: 'mapsmith-preview-buy' });
-		row.createEl('a', { text: `${PRO}, $6 once`, cls: 'mod-cta', href: this.buy });
+		row.createEl('a', { text: `${PRO}, ${price()}`, cls: 'mod-cta', href: this.buy });
 		row.createEl('button', { text: 'Close' }).addEventListener('click', () => this.close());
 		el.createEl('p', { text: `After you buy, paste your download page's address into the key box in this plugin's settings. One key works in Obsidian and on the web.`, cls: 'setting-item-description' });
 	}

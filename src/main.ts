@@ -1,4 +1,5 @@
 import { App, Editor, MarkdownPostProcessorContext, MarkdownRenderChild, Notice, Platform, Plugin, PluginSettingTab, SettingDefinitionItem, TFile, base64ToArrayBuffer, normalizePath, requestUrl } from 'obsidian';
+import { price } from './sale';
 import { BUILDING_KINDS, CELLAR, buildingFor, generateBuilding } from './building';
 import { DUNGEON_KINDS, DUNGEON_SIZES, DUNGEON_THEMES, generateDungeon } from './dungeon';
 import { SHIP_SIZES, editBlock, newSeed, noteName, outdoorNote, parseBlock, placeNote, regionNote, roomNote, setKey, type BuildingOptions, type DungeonOptions, type Key, type ShipOptions } from './block';
@@ -715,7 +716,7 @@ class MapsmithSettingTab extends PluginSettingTab {
 				name: 'Pro key',
 				desc: 'The address of your itch download page for Mapsmith Pro, or the key at the end of it. It turns on Save for virtual tabletop and Save for Atlas VTT under every map: towns, regions, ships, dungeons and the inside of buildings. Mapsmith Pro is $6, once, at bananafestdestiny.itch.io/mapsmith-pro. Check asks this plugin\'s server once, and saving stays on after that, offline too. The key is kept in this vault\'s plugin folder.',
 				render: (setting) => {
-					if (!p.settings.vtt) setting.descEl.createDiv().createEl('a', { text: 'Get a key on itch, $6 once', href: `${SERVER}/go/pro/settings` });
+					if (!p.settings.vtt) setting.descEl.createDiv().createEl('a', { text: `Get a key on itch, ${price()}`, href: `${SERVER}/go/pro/settings` });
 					const said = setting.descEl.createDiv({ cls: 'mapsmith-said' });
 					setting
 						.addText((t) =>

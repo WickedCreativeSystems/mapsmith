@@ -222,3 +222,5 @@ MIT
 [The Tabletop Toolkit](https://bulkhead.bananafest-destiny.com/go/bundle/mapsmith) on itch has DM Screen, Mapsmith Pro, Solo Oracle Pro and Bulkhead (a starship deck-plan maker). Bought one by one they cost $36. Together they are $20 until 1 January.
 
 The plugin's settings tab shows the same link, as one fixed line at the bottom. It is part of the plugin, loads nothing from the internet, and only opens the page if you click it (the click goes through our site, which counts it).
+
+From 18 to 26 December 2026 the Mapsmith Pro buy links in the plugin show the holiday sale price, $4.50 (25% off). The dates are written into the plugin; nothing is loaded to show it.

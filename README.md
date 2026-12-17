@@ -195,6 +195,8 @@ Every map is painted: grass, cobbles and water in a town; flagstones, rock and p
 
 Every map has a **Save as picture** button under it. It writes the players' map as a PNG beside your note: no numbers, secret doors drawn as plain wall. The file is named with its size in squares, such as `The Penlow Crypt-36x39.png`, so a virtual tabletop that reads the grid from the name (Owlbear Rodeo does) lines it up for you. Free.
 
+Every map also has **Print as table mat**. It lays the map on a 31.5 by 15.5 inch desk mat (turned to fit if it is taller than wide) and opens Zazzle's page for the mat in your browser, where you can order it; Zazzle prints and ships it for $39. Mapsmith gets 10% of the price. Free.
+
 ## Pro
 
 Everything above is free. [Mapsmith Pro](https://bulkhead.bananafest-destiny.com/go/pro/readme) is a one-time payment of $6 on itch. It adds a **Save for virtual tabletop** button under every town, region, dungeon, ship, building plan and outdoor map. It writes a Universal VTT file (`.dd2vtt`) beside your note: the map as your players should see it, with no numbers and secret doors drawn as plain wall, plus the walls, doors, windows and lights already placed.
@@ -211,7 +213,7 @@ After you buy, copy your download page's address. Paste it into Mapsmith's setti
 
 ## Privacy
 
-Mapsmith has no accounts and collects nothing. Maps are drawn on your device from the seed. It goes online only when you press **Check** or **Mail my key** in its settings. Check sends the Pro key you pasted to this plugin's server (bulkhead.bananafest-destiny.com), which asks itch whether the key is real; the server keeps a hash of a good key, never the key. Mail my key sends the email you typed to the same server, which asks itch for that address's key and mails it there; it keeps only a hash of the address, so it mails no more than once an hour. Nothing else ever leaves your vault. Opening a room's note writes a new note, saving for a virtual tabletop writes a `.dd2vtt` file beside the map's note, and saving for Atlas VTT writes a `.atlas-collection.zip` there.
+Mapsmith has no accounts and collects nothing. Maps are drawn on your device from the seed. It goes online only when you press **Check** or **Mail my key** in its settings. Check sends the Pro key you pasted to this plugin's server (bulkhead.bananafest-destiny.com), which asks itch whether the key is real; the server keeps a hash of a good key, never the key. Mail my key sends the email you typed to the same server, which asks itch for that address's key and mails it there; it keeps only a hash of the address, so it mails no more than once an hour. **Print as table mat** draws the map onto a picture the size of a desk mat and sends that picture to the same server, which keeps it for a week so Zazzle can fetch it, then opens Zazzle's page for the mat in your browser. Nothing else ever leaves your vault. Opening a room's note writes a new note, saving for a virtual tabletop writes a `.dd2vtt` file beside the map's note, and saving for Atlas VTT writes a `.atlas-collection.zip` there.
 
 ## Licence
 

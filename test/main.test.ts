@@ -125,7 +125,7 @@ describe('saving for a virtual tabletop', () => {
 
 	it('has the button under a town too', () => {
 		const { el } = setup(NOTE);
-		expect(Array.from(el.querySelectorAll('.mapsmith-tools button')).map((b) => b.textContent)).toEqual(['Save as picture', 'Save for virtual tabletop', 'Save for Atlas VTT']);
+		expect(Array.from(el.querySelectorAll('.mapsmith-tools button')).map((b) => b.textContent)).toEqual(['Save as picture', 'Save for virtual tabletop', 'Save for Atlas VTT', 'Print as table mat']);
 	});
 
 	it('writes an Atlas VTT collection with Pro: a pin and a note for every numbered room', async () => {

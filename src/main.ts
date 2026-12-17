@@ -16,6 +16,7 @@ import { DUNGEON_DARK, DUNGEON_LIGHT, SHIP_DARK, SHIP_LIGHT, renderDeck, type Sh
 import { buildingPaint, darkFloor, dungeonPaint, outdoorPaint, shipPainted, townPaint } from './paint';
 import { SIZES, TERRAINS, WATERS, generateTown, type Place, type Town } from './town';
 import { onTheWay, walk } from './townplay';
+import { drawMat, matLayout, matLink } from './mat';
 import { gridPixels, outdoorUvttData, regionUvttData, svgToPng, townMetres, townUvttData, uvttData, type UVTT } from './vtt';
 
 /** "Click" on a desktop, "Tap" on a phone or tablet, for the hints under the maps. */
@@ -152,6 +153,32 @@ export default class MapsmithPlugin extends Plugin {
 		on('Save as picture', 'picture', (m) => this.savePng(m.data, m.svg, m.name, sourcePath));
 		on('Save for virtual tabletop', 'VTT file', (m) => this.saveVtt(m.data, m.svg, m.name, sourcePath, m.more));
 		on('Save for Atlas VTT', 'Atlas VTT collection', (m) => this.saveAtlas(m.data, m.svg, m.name, sourcePath, m.places ?? []));
+		on('Print as table mat', 'mat', (m) => this.printMat(m.data, m.svg));
+	}
+
+	/** Lays the map out on Zazzle's desk mat, sends that picture to Mapsmith's server (kept a week), and opens Zazzle's
+	 *  page for the mat with it on. Free; Zazzle prints, ships and takes the money. */
+	async printMat(data: UVTT, svg: SvgNode) {
+		const { x: w, y: h } = data.resolution.map_size;
+		const L = matLayout(w, h);
+		// the SVG at the size it is drawn on the mat, so it is drawn sharp rather than stretched
+		const [sw, sh] = L.turn ? [L.h, L.w] : [L.w, L.h];
+		svg.a.width = sw;
+		svg.a.height = sh;
+		const note = new Notice('Laying the map out on the mat...', 0);
+		try {
+			const jpeg = await drawMat(toString(svg), sw, sh);
+			const r = await requestUrl({ url: `${SERVER}/api/print`, method: 'POST', contentType: 'image/jpeg', body: jpeg, throw: false });
+			const url = r.status === 200 ? (r.json as { url?: string }).url : undefined;
+			if (!url) throw new Error(`the server said ${r.status}`);
+			const link = matLink(url);
+			// a browser may stop a tab opened this long after the click; then the link is in the notice
+			const opened = window.open(link);
+			const more = opened ? '' : ` If it did not open, here is the link: ${link}`;
+			new Notice(`Opened Zazzle with your map on a 31.5 by 15.5 inch desk mat. Zazzle prints and ships it; Mapsmith gets 10% of the price. The picture stays on our server for a week.${more}`, opened ? 12000 : 0);
+		} finally {
+			note.hide();
+		}
 	}
 
 	/** Draws `svg` at the size of the map's squares; the svg's viewBox must cover the whole of them. Gives the PNG as base64. */

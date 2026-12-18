@@ -1,9 +1,17 @@
 // Browser demo: runs the real Mapsmith plugin against the test shim over one note, with the block's text shown
 // beside the map so you can see the buttons rewrite it.
-import { App, Notice, installDomHelpers } from '../test/obsidian-shim';
+import { App, Notice, installDomHelpers, requestUrl } from '../test/obsidian-shim';
 import MapsmithPlugin, { SERVER } from '../src/main';
 
 installDomHelpers();
+
+// Print as table mat sends the map to the real server, same origin as this page; every other request stays pretend.
+const pretend = requestUrl.reply;
+requestUrl.reply = async (r) => {
+	if (!r.url.endsWith('/api/print')) return pretend(r);
+	const res = await fetch(r.url, { method: 'POST', headers: r.contentType ? { 'content-type': r.contentType } : {}, body: r.body as BodyInit });
+	return { status: res.status, json: await res.json().catch(() => null) };
+};
 
 const START = '```mapsmith\nseed: saltmarch\nsize: town\nwater: estuary\nside: east\n```';
 const SHIP = '```mapsmith\nmap: ship\nseed: saltmarch\nsize: freighter\nmood: derelict\n```';

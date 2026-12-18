@@ -210,6 +210,9 @@ export class Notice {
 	/** The browser demo sets this to show notices on the page. */
 	static show: ((msg: string) => void) | null = null;
 	constructor(msg: string) { Notice.last = msg; Notice.show?.(msg); }
+	/** Obsidian's notices can be taken down early; the page's toast keeps the last one until the next. */
+	hide() { /* nothing to take down */ }
+	setMessage(msg: string) { Notice.last = msg; Notice.show?.(msg); return this; }
 }
 
 export const MarkdownRenderer = {

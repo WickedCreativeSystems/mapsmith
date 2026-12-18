@@ -195,7 +195,7 @@ Every map is painted: grass, cobbles and water in a town; flagstones, rock and p
 
 Every map has a **Save as picture** button under it. It writes the players' map as a PNG beside your note: no numbers, secret doors drawn as plain wall. The file is named with its size in squares, such as `The Penlow Crypt-36x39.png`, so a virtual tabletop that reads the grid from the name (Owlbear Rodeo does) lines it up for you. Free.
 
-Every map also has **Print as table mat**. It lays the map on a 31.5 by 15.5 inch desk mat (turned to fit if it is taller than wide) and opens Zazzle's page for the mat in your browser, where you can order it; Zazzle prints and ships it for $39. Mapsmith gets 10% of the price. Free.
+Every map also has **Print as table mat**. It lays the map on a 31.5 by 15.5 inch desk mat (turned to fit if it is taller than wide) and opens Zazzle's page for the mat in your browser, where you can order it; Zazzle prints and ships it for $39. Dungeons, ships, building plans and outdoor maps print at battle scale: an inch a square with a grid, 30 by 14 squares, so miniatures stand on it; a bigger map is cut to its middle 30 by 14, and the notice says so. Towns and regions print whole. Mapsmith gets 10% of the price. Free.
 
 ## Pro
 

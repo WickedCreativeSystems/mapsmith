@@ -16,7 +16,7 @@ import { DUNGEON_DARK, DUNGEON_LIGHT, SHIP_DARK, SHIP_LIGHT, renderDeck, type Sh
 import { buildingPaint, darkFloor, dungeonPaint, outdoorPaint, shipPainted, townPaint } from './paint';
 import { SIZES, TERRAINS, WATERS, generateTown, type Place, type Town } from './town';
 import { onTheWay, walk } from './townplay';
-import { drawMat, matLayout, matLink } from './mat';
+import { BATTLE_COLS, BATTLE_ROWS, SQUARE, battleLayout, drawMat, matLayout, matLink } from './mat';
 import { gridPixels, outdoorUvttData, regionUvttData, svgToPng, townMetres, townUvttData, uvttData, type UVTT } from './vtt';
 
 /** "Click" on a desktop, "Tap" on a phone or tablet, for the hints under the maps. */
@@ -138,7 +138,7 @@ export default class MapsmithPlugin extends Plugin {
 	}
 
 	/** The two save buttons under a map: a picture, free, and a Universal VTT file with Pro. `make` draws the players' map when one is pressed. */
-	saveButtons(root: HTMLElement, sourcePath: string, make: () => { data: UVTT; svg: SvgNode; name: string; more?: string; places?: AtlasPlace[] }) {
+	saveButtons(root: HTMLElement, sourcePath: string, make: () => { data: UVTT; svg: SvgNode; name: string; more?: string; places?: AtlasPlace[]; battle?: boolean }) {
 		const tools = root.createDiv({ cls: 'mapsmith-tools' });
 		const on = (text: string, what: string, go: (m: ReturnType<typeof make>) => Promise<void>) => {
 			const b = tools.createEl('button', { text });
@@ -153,21 +153,28 @@ export default class MapsmithPlugin extends Plugin {
 		on('Save as picture', 'picture', (m) => this.savePng(m.data, m.svg, m.name, sourcePath));
 		on('Save for virtual tabletop', 'VTT file', (m) => this.saveVtt(m.data, m.svg, m.name, sourcePath, m.more));
 		on('Save for Atlas VTT', 'Atlas VTT collection', (m) => this.saveAtlas(m.data, m.svg, m.name, sourcePath, m.places ?? []));
-		on('Print as table mat', 'mat', (m) => this.printMat(m.data, m.svg));
+		on('Print as table mat', 'mat', (m) => this.printMat(m.data, m.svg, m.battle));
 	}
 
 	/** Lays the map out on Zazzle's desk mat, sends that picture to Mapsmith's server (kept a week), and opens Zazzle's
 	 *  page for the mat with it on. Free; Zazzle prints, ships and takes the money. */
-	async printMat(data: UVTT, svg: SvgNode) {
+	async printMat(data: UVTT, svg: SvgNode, battle = false) {
 		const { x: w, y: h } = data.resolution.map_size;
-		const L = matLayout(w, h);
-		// the SVG at the size it is drawn on the mat, so it is drawn sharp rather than stretched
-		const [sw, sh] = L.turn ? [L.h, L.w] : [L.w, L.h];
+		// the SVG at the size it is drawn on the mat, so it is drawn sharp rather than stretched; a battle map at an inch a square
+		let sw: number, sh: number, cut = '';
+		if (battle) {
+			[sw, sh] = [w * SQUARE, h * SQUARE];
+			const B = battleLayout(w, h);
+			if (B.cut) cut = ` Your map is ${w} by ${h} squares and the mat holds ${BATTLE_COLS} by ${BATTLE_ROWS} at an inch a square, so the middle ${B.cols} by ${B.rows} is on it.`;
+		} else {
+			const L = matLayout(w, h);
+			[sw, sh] = L.turn ? [L.h, L.w] : [L.w, L.h];
+		}
 		svg.a.width = sw;
 		svg.a.height = sh;
 		const note = new Notice('Laying the map out on the mat...', 0);
 		try {
-			const jpeg = await drawMat(toString(svg), sw, sh);
+			const jpeg = await drawMat(toString(svg), sw, sh, battle);
 			const r = await requestUrl({ url: `${SERVER}/api/print`, method: 'POST', contentType: 'image/jpeg', body: jpeg, throw: false });
 			const url = r.status === 200 ? (r.json as { url?: string }).url : undefined;
 			if (!url) throw new Error(`the server said ${r.status}`);
@@ -175,7 +182,8 @@ export default class MapsmithPlugin extends Plugin {
 			// a browser may stop a tab opened this long after the click; then the link is in the notice
 			const opened = window.open(link);
 			const more = opened ? '' : ` If it did not open, here is the link: ${link}`;
-			new Notice(`Opened Zazzle with your map on a 31.5 by 15.5 inch desk mat. Zazzle prints and ships it; Mapsmith gets 10% of the price. The picture stays on our server for a week.${more}`, opened ? 12000 : 0);
+			const scale = battle ? ' at an inch a square, with a grid for miniatures.' : '.';
+			new Notice(`Opened Zazzle with your map on a 31.5 by 15.5 inch desk mat${scale}${cut} Zazzle prints and ships it; Mapsmith gets 10% of the price. The picture stays on our server for a week.${more}`, opened ? 12000 : 0);
 		} finally {
 			note.hide();
 		}
@@ -466,6 +474,7 @@ class TownMap extends MarkdownRenderChild {
 		});
 		this.plugin.saveButtons(root, this.ctx.sourcePath, () => ({
 			// the players' map: no numbers, no title and no grid (the tabletop draws its own)
+			battle: true,
 			data: outdoorUvttData(O, 0),
 			svg: renderOutdoor(O, { palette: outdoorPalette(false), labels: false, title: false, grid: false, paint: plain ? undefined : outdoorPaint(false) }),
 			name: O.name,
@@ -672,6 +681,7 @@ class TownMap extends MarkdownRenderChild {
 		const ship = s.name.replace(/^Derelict — /, '');
 		const deckName = s.decks.length > 1 ? deck.name : undefined;
 		this.plugin.saveButtons(root, this.ctx.sourcePath, () => ({
+			battle: true,
 			data: uvttData(deck, 0),
 			svg: renderDeck(deck, { palette, id: 'vtt', players: true }),
 			name: deckName ? `${ship} ${deckName}` : ship,

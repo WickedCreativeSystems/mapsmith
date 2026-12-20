@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { battleLayout, matLayout, matLink, BATTLE_COLS, BATTLE_ROWS, MAT_W, MAT_H, MAT_INSET, SQUARE } from '../src/mat';
+import { battleLayout, matLayout, matLink, posterLayout, posterLink, posterPlan, posterPpi, BATTLE_COLS, BATTLE_ROWS, MAT_W, MAT_H, MAT_INSET, SQUARE, POSTER_MAX_W, POSTER_MAX_H, POSTER_PIXELS, POSTER_PLAIN_W, POSTER_PLAIN_H, POSTER_PPI } from '../src/mat';
 
 describe('a map on the table mat', () => {
 	it('fits a wide map inside the trimmed edge, centred', () => {
@@ -57,5 +57,46 @@ describe('a battle map on the mat at an inch a square', () => {
 	it('keeps the squares on the mat within its edge', () => {
 		expect(BATTLE_COLS * SQUARE).toBeLessThanOrEqual(MAT_W);
 		expect(BATTLE_ROWS * SQUARE).toBeLessThanOrEqual(MAT_H);
+	});
+});
+
+describe('a map on a photo print (poster)', () => {
+	it('sends a 3 by 2 print with the whole battle map at an inch a square and paper round it', () => {
+		const P = posterLayout(30, 14);
+		expect(P.turn).toBe(false);
+		expect(P.cut).toBe(false);
+		expect([P.W, P.H]).toEqual([32, 32 / 1.5]);
+		expect(P.x * 2 + P.cols).toBe(P.W);
+		expect(P.y * 2 + P.rows).toBeCloseTo(P.H);
+	});
+	it('grows a tall-ish map sideways to 3 by 2', () => {
+		const P = posterLayout(20, 18);
+		expect([P.W, P.H]).toEqual([30, 20]);
+		expect(P.y).toBe(1);
+	});
+	it('turns a tall map and cuts one too big for a 60 by 40 print', () => {
+		const P = posterLayout(50, 80);
+		expect(P.turn).toBe(true);
+		expect(P.cut).toBe(true);
+		expect([P.cols, P.rows]).toEqual([POSTER_MAX_W - 2, POSTER_MAX_H - 2]);
+		expect([P.W, P.H]).toEqual([POSTER_MAX_W, POSTER_MAX_H]);
+	});
+	it('keeps the picture under the pixel limit and sharp on small prints', () => {
+		expect(posterPpi(30, 20)).toBe(POSTER_PPI);
+		expect(posterPpi(60, 40) ** 2 * 2400).toBeLessThanOrEqual(POSTER_PIXELS);
+	});
+	it('draws the map SVG at the size it lands on the print, unturned', () => {
+		const P = posterPlan(14, 30, true);
+		expect(P.turn).toBe(true);
+		expect([P.sw, P.sh]).toEqual([14 * P.ppi, 30 * P.ppi]);
+		const Q = posterPlan(400, 300, false);
+		expect([Q.W, Q.H]).toEqual([POSTER_PLAIN_W, POSTER_PLAIN_H]);
+		expect(Q.bh).toBeCloseTo(POSTER_PLAIN_H - 3);
+	});
+	it('opens the photo print template sized by the link', () => {
+		const u = new URL(posterLink('https://bulkhead.bananafest-destiny.com/api/print/abc.jpg', 32, 32 / 1.5));
+		expect(u.searchParams.get('pd')).toBe('256517224451175773');
+		expect(u.searchParams.get('size')).toBe('[32.0000,21.3333]');
+		expect(u.searchParams.get('t_map_iid')).toBe('https://bulkhead.bananafest-destiny.com/api/print/abc.jpg');
 	});
 });

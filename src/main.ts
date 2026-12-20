@@ -16,7 +16,7 @@ import { DUNGEON_DARK, DUNGEON_LIGHT, SHIP_DARK, SHIP_LIGHT, renderDeck, type Sh
 import { buildingPaint, darkFloor, dungeonPaint, outdoorPaint, shipPainted, townPaint } from './paint';
 import { SIZES, TERRAINS, WATERS, generateTown, type Place, type Town } from './town';
 import { onTheWay, walk } from './townplay';
-import { BATTLE_COLS, BATTLE_ROWS, SQUARE, battleLayout, drawMat, matLayout, matLink } from './mat';
+import { BATTLE_COLS, BATTLE_ROWS, SQUARE, battleLayout, drawMat, drawPoster, matLayout, matLink, posterLink, posterPlan } from './mat';
 import { gridPixels, outdoorUvttData, regionUvttData, svgToPng, townMetres, townUvttData, uvttData, type UVTT } from './vtt';
 
 /** "Click" on a desktop, "Tap" on a phone or tablet, for the hints under the maps. */
@@ -154,6 +154,33 @@ export default class MapsmithPlugin extends Plugin {
 		on('Save for virtual tabletop', 'VTT file', (m) => this.saveVtt(m.data, m.svg, m.name, sourcePath, m.more));
 		on('Save for Atlas VTT', 'Atlas VTT collection', (m) => this.saveAtlas(m.data, m.svg, m.name, sourcePath, m.places ?? []));
 		on('Print as table mat', 'mat', (m) => this.printMat(m.data, m.svg, m.battle));
+		on('Print as poster', 'poster', (m) => this.printPoster(m.data, m.svg, m.battle));
+	}
+
+	/** Sends the whole map as a 3 by 2 picture to Mapsmith's server (kept a week) and opens Zazzle's photo print sized to
+	 *  it: a battle map at an inch a square, up to 60 by 40 inches; any other map at 36 by 24. Free, like the mat. */
+	async printPoster(data: UVTT, svg: SvgNode, battle = false) {
+		const { x: w, y: h } = data.resolution.map_size;
+		const P = posterPlan(w, h, battle);
+		svg.a.width = P.sw;
+		svg.a.height = P.sh;
+		const note = new Notice('Laying the map out on the poster...', 0);
+		try {
+			const jpeg = await drawPoster(toString(svg), P, battle);
+			const r = await requestUrl({ url: `${SERVER}/api/print`, method: 'POST', contentType: 'image/jpeg', body: jpeg, throw: false });
+			const url = r.status === 200 ? (r.json as { url?: string }).url : undefined;
+			if (!url) throw new Error(`the server said ${r.status}`);
+			const link = posterLink(url, P.W, P.H);
+			const opened = window.open(link);
+			const more = opened ? '' : ` If it did not open, here is the link: ${link}`;
+			const inches = (v: number) => String(Math.round(v * 10) / 10);
+			const what = battle
+				? ` at an inch a square, with a grid for miniatures.${P.cut ? ` Your map is ${w} by ${h} squares and the biggest print holds ${P.cols} by ${P.rows}, so the middle of it is on it.` : ''}`
+				: '.';
+			new Notice(`Opened Zazzle with your map on a ${inches(P.W)} by ${inches(P.H)} inch photo print${what} Zazzle prints and ships it; Mapsmith gets 10% of the price. The picture stays on our server for a week.${more}`, opened ? 12000 : 0);
+		} finally {
+			note.hide();
+		}
 	}
 
 	/** Lays the map out on Zazzle's desk mat, sends that picture to Mapsmith's server (kept a week), and opens Zazzle's

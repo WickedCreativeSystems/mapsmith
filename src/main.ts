@@ -228,8 +228,7 @@ export default class MapsmithPlugin extends Plugin {
 	/** Writes an Atlas VTT collection next to the note: the players' map as a scene with its walls, doors and lights, and a
 	 *  numbered pin on each place that opens the place's note, packed in the zip. Atlas's Import collection reads it. Pro. */
 	async saveAtlas(data: UVTT, svg: SvgNode, name: string, sourcePath: string, places: AtlasPlace[]) {
-		// without a key it shows the same preview as Save for virtual tabletop (the web page swaps that one for its own)
-		if (!this.settings.vtt) return this.saveVtt(data, svg, name, sourcePath);
+		if (!this.settings.vtt) return this.proPreview(data, svg, places.length);
 		const png = new Uint8Array(base64ToArrayBuffer(await this.drawPng(data, svg)));
 		const sha256 = async (b: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b as BufferSource))].map((x) => x.toString(16).padStart(2, '0')).join('');
 		const zip = await atlasCollection({ name, uvtt: data, png, places, now: Date.now(), uid: crypto.randomUUID() }, sha256);
@@ -260,12 +259,14 @@ export default class MapsmithPlugin extends Plugin {
 		new Notice(`Saved ${path}, ${w} by ${h} squares of ${data.resolution.pixels_per_grid} pixels.${more}`);
 	}
 
+	/** Without a key: what the file would carry, drawn over this map. `pins` is given for Atlas VTT. The web page has its own. */
+	async proPreview(data: UVTT, svg: SvgNode, pins?: number) {
+		new ProPreview(this.app, data, await this.drawPng(data, svg), this.buy, pins).open();
+	}
+
 	/** Writes a Universal VTT file next to the note: the players' map, its walls, doors and lights. */
 	async saveVtt(data: UVTT, svg: SvgNode, name: string, sourcePath: string, more = '') {
-		if (!this.settings.vtt) {
-			new ProPreview(this.app, data, await this.drawPng(data, svg), this.buy).open();
-			return;
-		}
+		if (!this.settings.vtt) return this.proPreview(data, svg);
 		data.image = await this.drawPng(data, svg);
 		const path = this.beside(sourcePath, name, 'dd2vtt');
 		const old = this.app.vault.getAbstractFileByPath(path);

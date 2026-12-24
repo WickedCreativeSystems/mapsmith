@@ -3,7 +3,7 @@
 import { App, Notice, installDomHelpers, requestUrl } from '../test/obsidian-shim';
 import type { UVTT } from '../src/vtt';
 import MapsmithPlugin, { BUY } from '../src/main';
-import { drawPreview, previewCount } from '../src/preview';
+import { drawPreview, forAtlas, pinCount, previewCount } from '../src/preview';
 
 installDomHelpers();
 
@@ -115,14 +115,12 @@ const draw = () => {
 void (async () => {
 	await plugin.onload();
 	proc = p.codeBlocks.mapsmith!;
-	// Without a key, Save for virtual tabletop shows what the file would carry, drawn over this map, beside the buy link.
-	const pv = plugin as never as { saveVtt: (d: UVTT, svg: never, ...r: string[]) => Promise<void>; drawPng: (d: UVTT, svg: never) => Promise<string> };
-	const save = pv.saveVtt.bind(plugin);
-	pv.saveVtt = async (data, svg, ...rest) => {
-		if (p.settings.vtt) return save(data, svg, ...rest);
+	// Without a key, a Pro save button shows what its file would carry, drawn over this map, beside the buy link.
+	const pv = plugin as never as { proPreview: (d: UVTT, svg: never, pins?: number) => Promise<void>; drawPng: (d: UVTT, svg: never) => Promise<string> };
+	pv.proPreview = async (data, svg, pins) => {
 		const png = await pv.drawPng(data, svg);
-		count('preview');
-		void preview(data, png);
+		count(pins === undefined ? 'preview' : 'previewatlas');
+		await preview(data, png, pins);
 	};
 	app.vault.on('modify', () => draw());
 	// A place's note is shown beside the map, and can be downloaded. A VTT file downloads instead of being kept.
@@ -228,11 +226,17 @@ Notice.show = (msg) => {
 	hide = window.setTimeout(() => { toast.hidden = true; }, 12000);
 };
 
-/** The players' map with the file's walls in red, doors in blue, windows in green and lights in yellow, on a canvas. */
-async function preview(d: UVTT, png: string) {
+/** The players' map with the file's walls in red, doors in blue, windows in green and lights in yellow, on a canvas.
+ *  With `pins` it is about the Atlas VTT collection, which has no windows. */
+async function preview(d: UVTT, png: string, pins?: number) {
+	const atlas = pins !== undefined;
+	if (atlas) d = forAtlas(d);
 	const box = $<HTMLDialogElement>('#preview');
 	await drawPreview($<HTMLCanvasElement>('#preview canvas'), d, png);
-	$('#preview-count').textContent = previewCount(d);
+	$('#preview-title').textContent = `What ${atlas ? 'Save for Atlas VTT' : 'Save for virtual tabletop'} would give you`;
+	$('#preview-vtt').hidden = atlas;
+	$('#preview-atlas').hidden = !atlas;
+	$('#preview-count').textContent = previewCount(d) + pinCount(pins ?? 0);
 	box.showModal();
 }
 $('#preview-close').addEventListener('click', () => $<HTMLDialogElement>('#preview').close());

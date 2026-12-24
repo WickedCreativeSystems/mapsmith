@@ -207,7 +207,7 @@ Everything above is free. [Mapsmith Pro](https://bulkhead.bananafest-destiny.com
 
 Pro also adds **Save for Atlas VTT**. It writes a collection (`.atlas-collection.zip`) that [Atlas VTT](https://atlas-vtt.dev) opens with **Asset manager**, the **…** menu beside the collection's name, **Import collection**. The map comes in as a scene with its walls, doors and lights, and a numbered pin on every room or place; click a pin and its note opens, the same note **Open its note** writes. Mapsmith is not made, endorsed or supported by Atlas VTT or Atlas Online. Problems with it go to [Mapsmith's issues](https://github.com/WickedCreativeSystems/mapsmith/issues).
 
-Without a key the buttons are still there: it shows the map you're looking at with what the file would carry drawn over it, so you can see what you'd get before you buy.
+Without a key the buttons are still there: each shows the map you're looking at with what its file would carry drawn over it, so you can see what you'd get before you buy.
 
 ![A crypt saved with Pro: the players' map with its walls drawn in red and its doors in blue, as a virtual tabletop reads them](docs/pro.jpg)
 

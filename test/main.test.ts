@@ -138,7 +138,12 @@ describe('saving for a virtual tabletop', () => {
 		atlas().click();
 		for (let i = 0; i < 5; i++) await flush();
 		expect([...app.vault.binaries.keys()]).toEqual([]);
-		expect(Modal.last!.contentEl.textContent).toContain('key box');
+		const box = Modal.last!;
+		expect(box.titleEl.textContent).toBe('What Save for Atlas VTT would give you');
+		expect(box.contentEl.textContent).toContain('key box');
+		expect(box.contentEl.textContent).toContain('import in Atlas VTT');
+		expect(box.contentEl.textContent).not.toMatch(/dd2vtt|Roll20|Foundry|window/);
+		const promised = Number(/(\d+) numbered pins/.exec(box.contentEl.textContent!)![1]);
 		plugin.settings.vtt = true;
 		atlas().click();
 		for (let i = 0; i < 20 && !app.vault.binaries.size; i++) await new Promise((r) => setTimeout(r, 20));
@@ -147,6 +152,7 @@ describe('saving for a virtual tabletop', () => {
 		const text = new TextDecoder('latin1').decode(app.vault.binaries.get(path!)!);
 		const pins = text.match(/"kind": "pin"/g)?.length ?? 0;
 		expect(pins).toBeGreaterThanOrEqual(3);
+		expect(pins).toBe(promised);
 		expect(text.match(/"role": "linked-note"/g)).toHaveLength(pins);
 		expect(text).toContain('"label": "1"');
 		expect(Notice.last).toContain('Import collection');

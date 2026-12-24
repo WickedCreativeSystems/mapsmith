@@ -41,22 +41,35 @@ export function previewCount(d: UVTT): string {
 	return walls ? `This one has ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}.` : 'A region has no walls: it saves as a travel map with its place names on it, a kilometre a square, ready to drop into a scene.';
 }
 
-const SAVE = 'Save for virtual tabletop', PRO = 'Mapsmith Pro';
+/** The part of the map Atlas VTT takes: it has no windows, so they are left out of its collection and of its preview. */
+export const forAtlas = (d: UVTT): UVTT => ({ ...d, portals: d.portals.filter((q) => q.closed) });
+
+/** One sentence on the pins an Atlas collection carries, or nothing for a map without numbered places. */
+export const pinCount = (pins: number): string => (pins ? ` ${pins === 1 ? 'One numbered pin opens its' : `${pins} numbered pins each open their`} place's note.` : '');
+
+const SAVE = 'Save for virtual tabletop', ATLAS = 'Save for Atlas VTT', PRO = 'Mapsmith Pro';
 const LEGEND = [['mapsmith-w', 'walls red'], ['mapsmith-d', 'doors blue'], ['mapsmith-g', 'windows green'], ['mapsmith-l', 'lights yellow']] as const;
 
-/** Without a key, Save for virtual tabletop shows what the file would carry, drawn over this map, beside the buy link. */
+/** Without a key, a Pro save button shows what its file would carry, drawn over this map, beside the buy link. `pins` is
+ *  how many numbered notes an Atlas VTT collection would hold; left out, the box is about the .dd2vtt. */
 export class ProPreview extends Modal {
-	constructor(app: App, private d: UVTT, private png: string, private buy: string) {
+	constructor(app: App, private d: UVTT, private png: string, private buy: string, private pins?: number) {
 		super(app);
+		if (pins !== undefined) this.d = forAtlas(d);
 	}
 
 	onOpen() {
-		this.setTitle(`What ${SAVE} would give you`);
+		const atlas = this.pins !== undefined;
+		this.setTitle(`What ${atlas ? ATLAS : SAVE} would give you`);
 		const el = this.contentEl;
 		el.addClass('mapsmith-preview');
-		el.createEl('p', { text: `This map as a .dd2vtt: the players' map with its walls, doors, windows and lights placed, so Roll20 and Foundry know where tokens can walk and see. ${previewCount(this.d)}` });
+		el.createEl('p', {
+			text: atlas
+				? `This map as a collection you import in Atlas VTT: the players' map as a scene, with its walls, doors and lights placed. ${previewCount(this.d)}${pinCount(this.pins ?? 0)}`
+				: `This map as a .dd2vtt: the players' map with its walls, doors, windows and lights placed, so Foundry and Roll20 (walls on a paid Roll20 plan) know where tokens can walk and see. ${previewCount(this.d)}`,
+		});
 		const key = el.createEl('p', { cls: 'mapsmith-preview-key' });
-		for (const [cls, what] of LEGEND) key.createSpan({ cls, text: what });
+		for (const [cls, what] of LEGEND) if (!atlas || cls !== 'mapsmith-g') key.createSpan({ cls, text: what });
 		const cv = el.createEl('canvas');
 		drawPreview(cv, this.d, this.png).catch(() => cv.remove());
 		const row = el.createDiv({ cls: 'mapsmith-preview-buy' });
